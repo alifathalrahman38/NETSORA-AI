@@ -2,6 +2,7 @@ package com.netsora.ai;
 
 import android.app.Activity;
 import android.os.Bundle;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.webkit.JavascriptInterface;
@@ -47,13 +48,24 @@ public class MainActivity extends Activity {
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setLoadsImagesAutomatically(true);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setJavaScriptCanOpenWindowsAutomatically(false);
+        settings.setSupportMultipleWindows(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            settings.setSafeBrowsingEnabled(true);
+        }
         webView.addJavascriptInterface(new NativeBridge(), "NetsoraNative");
         webView.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
-                if ("alifathalrahman38.github.io".equals(uri.getHost()) && "https".equals(uri.getScheme())) return false;
-                startActivity(new Intent(Intent.ACTION_VIEW, uri));
+                if ("https".equals(uri.getScheme())
+                        && "alifathalrahman38.github.io".equals(uri.getHost())) return false;
+                // Never hand javascript:, file:, content: or other schemes to an external handler.
+                if ("https".equals(uri.getScheme()) || "http".equals(uri.getScheme())) {
+                    startActivity(new Intent(Intent.ACTION_VIEW, uri));
+                }
                 return true;
             }
         });
