@@ -27,6 +27,14 @@ Then, on the **same computer**, open the NETSORA AI GitHub Pages dashboard and c
 
 On Windows, allow the local Python process through the local firewall if prompted. The scan is intentionally capped at /21 (2,046 usable addresses). Use only a subnet you are authorized to administer; larger networks are rejected to avoid unexpectedly broad scans.
 
+## Read-only monitoring endpoint (new)
+
+The local Agent exposes `POST /monitor` for a bounded status refresh of already-registered targets. Send JSON `{"ips":["10.29.0.1","10.29.0.2"]}`; it accepts 1–100 unique private IPv4 targets and returns ICMP reachability, check time, and approximate latency. It does not scan ports or discover additional addresses. A device that does not answer ICMP is not necessarily offline because some devices and firewalls block ping.
+
+## Android discovery boundary
+
+The Android native discovery bridge is limited to one private IPv4 `/24` at a time. It rejects public, loopback, link-local, and other non-RFC1918 targets. Android discovery currently provides tentative IP/hostname/service hints only; MAC/OUI and authenticated vendor API data are not available from this native scan.
+
 ## Adapter architecture
 Every manufacturer integration must normalize into one common inventory model:
 - identity: IP, MAC, hostname, vendor, model, serial (when permitted)
