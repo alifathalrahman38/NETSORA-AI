@@ -261,8 +261,33 @@ class Handler(BaseHTTPRequestHandler):
                 if not username or not password:
                     return self.send_json(400, {"error": "UniFi username and password are required."})
                 inventory = UniFiClient(host, username, password, site=site, timeout=8.0).inventory()
-                return self.send_json(200, {"inventory": inventory, "read_only": True,
-                    "transport": "verified HTTPS", "credential_storage": "none"})
+                # Convert UniFi infrastructure and client observations into the
+                # same source-aware registry used by RouterOS, SNMPv3 and LAN scans.
+                unifi_devices = [{
+                    "ip": row.get("ip", ""), "mac": row.get("mac", ""),
+                    "hostname": row.get("name", ""), "vendor": "Ubiquiti",
+                    "model": row.get("model", ""), "platform": "UniFi",
+                    "version": row.get("version", ""), "type": row.get("type", "UniFi network device"),
+                    "status": row.get("state", ""), "confidence": 1.0,
+                    "evidence": ["UniFi Network API inventory"]
+                } for row in inventory.get("devices", [])]
+                unifi_clients = [{
+                    "ip": row.get("ip", ""), "mac": row.get("mac", ""),
+                    "hostname": row.get("hostname") or row.get("name", ""),
+                    "vendor": "", "model": "", "platform": "UniFi client",
+                    "type": "عميل سلكي" if row.get("is_wired") else "عميل Wi-Fi",
+                    "status": "متصل", "confidence": 0.95,
+                    "evidence": ["UniFi client session"]
+                } for row in inventory.get("clients", [])]
+                canonical = merge_observations({
+                    "unifi_devices": unifi_devices,
+                    "unifi_clients": unifi_clients
+                })
+                return self.send_json(200, {"inventory": inventory,
+                    "devices": unifi_devices, "clients": unifi_clients,
+                    "canonical_devices": canonical, "device_count": len(canonical),
+                    "read_only": True, "transport": "verified HTTPS",
+                    "credential_storage": "none"})
             if self.path == "/snmpv3/inventory":
                 host = validate_snmp_target(str(data.get("host", "")), data.get("port", 161))
                 username = str(data.get("username", ""))
