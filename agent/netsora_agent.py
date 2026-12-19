@@ -5,6 +5,7 @@ Python 3.10+, standard library only. Binds to loopback; scans at most one /21.
 from __future__ import annotations
 import concurrent.futures, ipaddress, json, platform, re, socket, subprocess, time
 from routeros import RouterOSClient, validate_router_host, validate_router_port
+from device_registry import merge_observations
 from unifi import UniFiClient, validate_controller_host
 from snmpv3 import SNMPv3Client, validate_snmp_target
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -205,12 +206,22 @@ class Handler(BaseHTTPRequestHandler):
         origin = self.headers.get("Origin", "")
         if origin and origin not in ALLOWED_ORIGINS:
             return self.send_json(403, {"error": "Origin not allowed"})
-        if self.path not in ("/discover", "/monitor", "/routeros/inventory", "/unifi/inventory", "/snmpv3/inventory"):
+        if self.path not in ("/discover", "/monitor", "/routeros/inventory", "/unifi/inventory", "/snmpv3/inventory", "/inventory/merge"):
             return self.send_json(404, {"error": "Not found"})
         try:
             size = int(self.headers.get("Content-Length", "0"))
-            if size > 8192: return self.send_json(413, {"error": "Request too large"})
+            if size > (1048576 if self.path == "/inventory/merge" else 8192): return self.send_json(413, {"error": "Request too large"})
             data = json.loads(self.rfile.read(size) or b"{}")
+            if self.path == "/inventory/merge":
+                sources = data.get("sources")
+                if not isinstance(sources, dict) or len(sources) > 12:
+                    return self.send_json(400, {"error": "Provide a sources object with at most 12 adapters."})
+                if any(not isinstance(rows, list) or len(rows) > 2048 for rows in sources.values()):
+                    return self.send_json(400, {"error": "Each source must contain at most 2048 device records."})
+                devices = merge_observations(sources)
+                return self.send_json(200, {"devices": devices, "count": len(devices),
+                    "source_count": len(sources), "deduplication": "MAC then private IPv4",
+                    "read_only": True, "timestamp": int(time.time())})
             if self.path == "/monitor":
                 results = monitor_targets(data.get("ips"))
                 return self.send_json(200, {"devices": results, "count": len(results), "timestamp": int(time.time())})
