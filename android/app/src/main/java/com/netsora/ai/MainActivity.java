@@ -102,19 +102,21 @@ public class MainActivity extends Activity {
                         } catch (Exception ignored) {}
                     }
                     if (alive) {
-                        JSONObject d = new JSONObject();
-                        d.put("ip", ip);
-                        d.put("hostname", reverseName(ip));
-                        d.put("mac", "");
-                        d.put("vendor", "غير معروف — Android لا يتيح MAC لكل الأجهزة");
-                        d.put("type", classify(open));
-                        d.put("confidence", open.length() > 0 ? 0.55 : 0.2);
-                        d.put("open_ports", open);
-                        JSONArray evidence = new JSONArray();
-                        if (open.length() > 0) evidence.put("استجابة TCP للمنافذ المرصودة");
-                        else evidence.put("استجابة ICMP محتملة؛ يلزم التحقق");
-                        d.put("evidence", evidence);
-                        synchronized (devices) { devices.put(d); }
+                        try {
+                            JSONObject d = new JSONObject();
+                            d.put("ip", ip);
+                            d.put("hostname", reverseName(ip));
+                            d.put("mac", "");
+                            d.put("vendor", "غير معروف — Android لا يتيح MAC لكل الأجهزة");
+                            d.put("type", classify(open));
+                            d.put("confidence", open.length() > 0 ? 0.55 : 0.2);
+                            d.put("open_ports", open);
+                            JSONArray evidence = new JSONArray();
+                            if (open.length() > 0) evidence.put("استجابة TCP للمنافذ المرصودة");
+                            else evidence.put("استجابة ICMP محتملة؛ يلزم التحقق");
+                            d.put("evidence", evidence);
+                            synchronized (devices) { devices.put(d); }
+                        } catch (org.json.JSONException ignored) {}
                     }
                 } finally { completed.incrementAndGet(); latch.countDown(); }
             });
