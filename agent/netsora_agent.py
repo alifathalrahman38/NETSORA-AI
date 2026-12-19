@@ -10,7 +10,7 @@ from unifi import UniFiClient, validate_controller_host
 from snmpv3 import SNMPv3Client, validate_snmp_target
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.5.0"
+VERSION = "0.5.3"
 ALLOWED_ORIGINS = {"https://alifathalrahman38.github.io", "http://localhost:8000", "http://127.0.0.1:8000"}
 ALLOWED_HOSTS = {"127.0.0.1:8765", "localhost:8765", "127.0.0.1", "localhost"}
 PORTS = (21, 22, 23, 53, 80, 81, 443, 445, 554, 515, 631, 3389, 4370, 5000, 5001, 8000, 8080, 8443, 8291, 8728, 8729, 9100, 37777, 34567)
