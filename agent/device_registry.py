@@ -36,15 +36,26 @@ def _first(row: dict, *keys: str) -> str:
             return value
     return ""
 
+def _first_real(row: dict, *keys: str) -> str:
+    """Ignore UI placeholders so authoritative adapter data can enrich the record."""
+    value = _first(row, *keys)
+    normalized = value.strip().lower()
+    placeholders = {
+        "unknown", "unknown device", "غير معروف", "اسم غير معروف",
+        "الشركة غير معروفة", "غير معروف من mac", "mac غير متاح",
+        "غير محدد", "نوع غير محدد", "جهاز غير محدد",
+    }
+    return "" if normalized in placeholders else value
+
 def normalize_observation(row: dict, source: str) -> dict:
     """Convert one adapter row into the common inventory contract."""
     ip = _ip(_first(row, "ip", "host", "address", "ip_address", "management_ip"))
     mac = _mac(_first(row, "mac", "mac-address", "mac_address"))
-    vendor = _first(row, "vendor", "manufacturer")
-    model = _first(row, "model", "board", "neighbor_board", "product")
-    hostname = _first(row, "hostname", "host-name", "host_name", "identity",
+    vendor = _first_real(row, "vendor", "manufacturer")
+    model = _first_real(row, "model", "board", "neighbor_board", "product")
+    hostname = _first_real(row, "hostname", "host-name", "host_name", "identity",
                       "neighbor_identity", "name", "device_name")
-    role = _first(row, "device_type", "type", "role", "category")
+    role = _first_real(row, "device_type", "type", "role", "category")
     if not role:
         role = "جهاز غير محدد"
     return {
