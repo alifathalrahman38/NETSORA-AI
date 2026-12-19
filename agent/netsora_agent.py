@@ -4,7 +4,7 @@ Python 3.10+, standard library only. Binds to loopback; scans at most one /21.
 """
 from __future__ import annotations
 import concurrent.futures, ipaddress, json, platform, re, socket, subprocess, time
-from routeros import RouterOSClient, validate_router_host
+from routeros import RouterOSClient, validate_router_host, validate_router_port
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 VERSION = "0.4.0"
@@ -163,7 +163,7 @@ class Handler(BaseHTTPRequestHandler):
                 host = validate_router_host(str(data.get("host", "")))
                 username = str(data.get("username", ""))
                 password = str(data.get("password", ""))
-                port = int(data.get("port", 8729))
+                port = validate_router_port(data.get("port", 8729))
                 if not username or not password:
                     return self.send_json(400, {"error": "RouterOS username and password are required."})
                 inventory = RouterOSClient(host, username, password, port=port, timeout=5.0).inventory()
