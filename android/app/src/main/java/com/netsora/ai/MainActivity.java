@@ -76,6 +76,10 @@ public class MainActivity extends Activity {
         int[] n = new int[4];
         for (int i=0;i<4;i++) { n[i]=Integer.parseInt(p[i]); if(n[i]<0||n[i]>255) throw new Exception("عنوان الشبكة غير صحيح."); }
         if (n[3] != 0) throw new Exception("اكتب عنوان الشبكة بصيغة مثل 192.168.1.0/24.");
+        boolean privateRange = n[0] == 10
+            || (n[0] == 172 && n[1] >= 16 && n[1] <= 31)
+            || (n[0] == 192 && n[1] == 168);
+        if (!privateRange) throw new Exception("الفحص من الهاتف مسموح فقط داخل نطاق IPv4 خاص: 10.x.x.x أو 172.16-31.x.x أو 192.168.x.x.");
         return n[0]+"."+n[1]+"."+n[2]+".";
     }
 
