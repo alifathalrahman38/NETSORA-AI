@@ -71,7 +71,7 @@ h1{font-size:21px;color:#6bd8ff;margin:0}.muted,.hint,small{color:var(--muted)}.
 const KEY='netsora_assets_v2',AGENT='http://127.0.0.1:8765';let lastDiscovered=[];
 function getAssets(){try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch{return []}}
 function mergeAssets(records){
- const current=getAssets(),key=x=>(x.mac||'').toLowerCase()+'|'+(x.host||'')+'|'+(x.source||'');
+ const current=getAssets(),key=x=>{const mac=(x.mac||'').toLowerCase();return mac?'mac:'+mac:'ip:'+(x.host||'')};
  const map=new Map(current.map(x=>[key(x),x]));
  records.forEach(record=>{if(!record.host&&!record.mac)return;const k=key(record),old=map.get(k)||{};map.set(k,{...old,...record,firstSeen:old.firstSeen||new Date().toISOString(),lastSeen:new Date().toISOString()})});
  setAssets(Array.from(map.values()));
@@ -79,7 +79,7 @@ function mergeAssets(records){
 function adapterAssets(payload,vendor,controllerHost){
  const inv=payload.inventory||{},router=payload.router||{},out=[];
  const put=(item,kind)=>{
-  const host=item.ip||item.host||controllerHost||'';
+  const host=item.ip||item.host||'';
   const mac=item.mac||item.bssid||'';
   if(!host&&!mac)return;
   out.push({name:item.name||item.hostname||item.sysName||item.model||kind,host,mac,
@@ -92,6 +92,7 @@ function adapterAssets(payload,vendor,controllerHost){
   const identity=(router.identity||[])[0]||{},resource=(router.resource||[])[0]||{},board=(router.routerboard||[])[0]||{};
   put({ip:controllerHost,name:identity.name||'MikroTik',model:board.model||'',status:'متصل',vendor:'MikroTik'},'راوتر');
  } else {
+  if(vendor==='Ubiquiti UniFi'&&controllerHost)put({ip:controllerHost,name:'UniFi Controller',model:inv.platform||'UniFi OS',status:'متصل'},'وحدة تحكم');
   (inv.devices||[]).forEach(d=>put(d,'جهاز UniFi'));
   (inv.clients||[]).forEach(d=>put(d,'عميل متصل'));
   if(inv.identity||inv.system){
@@ -154,7 +155,7 @@ async function runAdapter({button,host,user,passwordFields,credentialKeys,path,l
 }
 document.getElementById('connectUnifi').addEventListener('click',()=>runAdapter({button:'connectUnifi',host:'unifiHost',user:'unifiUser',passwordFields:['unifiPassword'],credentialKeys:['password'],path:'/unifi/inventory',log:'unifiLog',box:'unifiInfo',extra:()=>({site:document.getElementById('unifiSite').value.trim()||'default'})}));
 document.getElementById('scanSnmp').addEventListener('click',()=>runAdapter({button:'scanSnmp',host:'snmpHost',user:'snmpUser',passwordFields:['snmpAuth','snmpPriv'],credentialKeys:['auth_key','priv_key'],path:'/snmpv3/inventory',log:'snmpLog',box:'snmpInfo',extra:()=>({auth_protocol:'SHA',priv_protocol:'AES',port:161})}));
-document.getElementById('importDiscovered').addEventListener('click',()=>{if(!lastDiscovered.length){document.getElementById('discoveryLog').textContent='لا توجد أجهزة مكتشفة لإضافتها.';return}const assets=getAssets();lastDiscovered.forEach(d=>assets.push({name:d.hostname||d.type||'جهاز مكتشف',host:d.ip||'',mac:d.mac||'',vendor:d.vendor||'غير معروف',type:d.type||'غير محدد',protocol:'اكتشاف تلقائي',site:'غير محدد',confidence:d.confidence||0,evidence:d.evidence||[],open_ports:d.open_ports||[],addedAt:new Date().toISOString(),source:'NETSORA Agent'}));mergeAssets(lastDiscovered.map(d=>({name:d.hostname||d.type||'جهاز مكتشف',host:d.ip||'',mac:d.mac||'',vendor:d.vendor||'غير معروف',type:d.type||'غير محدد',protocol:'اكتشاف تلقائي',site:'غير محدد',confidence:d.confidence||0,evidence:d.evidence||[],open_ports:d.open_ports||[],source:'NETSORA Agent',kind:'اكتشاف محلي'})));document.getElementById('discoveryLog').textContent='تم دمج '+lastDiscovered.length+' جهازاً في سجل الأصول الموحد.'});
+document.getElementById('importDiscovered').addEventListener('click',()=>{if(!lastDiscovered.length){document.getElementById('discoveryLog').textContent='لا توجد أجهزة مكتشفة لإضافتها.';return}mergeAssets(lastDiscovered.map(d=>({name:d.hostname||d.type||'جهاز مكتشف',host:d.ip||'',mac:d.mac||'',vendor:d.vendor||'غير معروف',type:d.type||'غير محدد',protocol:'اكتشاف تلقائي',site:'غير محدد',confidence:d.confidence||0,evidence:d.evidence||[],open_ports:d.open_ports||[],source:'NETSORA Agent',kind:'اكتشاف محلي'})));document.getElementById('discoveryLog').textContent='تم دمج '+lastDiscovered.length+' جهازاً في سجل الأصول الموحد.'});
 document.getElementById('runCheck').addEventListener('click',()=>{document.getElementById('diagLog').textContent='فحص الواجهة اكتمل. لا توجد حالياً بيانات حية من أجهزة الشبكة.';const rows=[['واجهة NETSORA AI','جاهزة'],['سجل الأصول المحلي','جاهز'],['اكتشاف متعدد الشركات','ينتظر Agent'],['SNMP / API connectors','قيد البناء'],['المراقبة والتنبيهات الحية','غير متصلة'],['تنفيذ تغييرات على الأجهزة','موقوف حتى الموافقة']];const box=document.getElementById('checkList');box.innerHTML='';rows.forEach(([a,b])=>{const d=document.createElement('div');d.className='device';const s=document.createElement('span');s.textContent=a;const v=document.createElement('b');v.textContent=b;v.className=b==='جاهزة'||b==='جاهز'?'ok':'warn';d.append(s,v);box.append(d)})});
 document.getElementById('exportBtn').addEventListener('click',()=>{const blob=new Blob([JSON.stringify({app:'NETSORA AI',schema:2,assets:getAssets()},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='netsora-assets.json';a.click();URL.revokeObjectURL(url)});
 if(window.NetsoraNative){document.getElementById('appState').textContent='● تطبيق Android · محرك اكتشاف مدمج';document.getElementById('connectionState').textContent='جاهز للفحص المحلي'}renderAssets();if('serviceWorker'in navigator&&location.protocol==='https:'){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}))}
