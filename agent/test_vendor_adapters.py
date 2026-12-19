@@ -1,5 +1,5 @@
 import unittest
-from unifi import validate_controller_host
+from unifi import validate_controller_host, UniFiClient
 from snmpv3 import validate_snmp_target
 
 class VendorAdapterValidationTests(unittest.TestCase):
@@ -10,6 +10,10 @@ class VendorAdapterValidationTests(unittest.TestCase):
         for host in ("8.8.8.8", "controller.example.com", "127.0.0.1", "169.254.1.1"):
             with self.subTest(host=host), self.assertRaises(ValueError):
                 validate_controller_host(host)
+
+    def test_unifi_inventory_sanitizer_drops_unknown_fields(self):
+        rows = UniFiClient._sanitize([{"mac":"aa:bb", "ip":"10.0.0.2", "x_password":"secret", "nested":{"secret":1}}], ("mac", "ip", "x_password", "nested"))
+        self.assertEqual(rows, [{"mac":"aa:bb", "ip":"10.0.0.2"}])
 
     def test_snmp_private_ipv4_and_port(self):
         self.assertEqual(validate_snmp_target("10.29.0.3"), "10.29.0.3")
