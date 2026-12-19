@@ -40,3 +40,17 @@ A connector must declare supported capabilities rather than assuming all devices
 - Read-only by default. Mutating actions require a preview, operator approval, audit record and rollback plan where possible.
 - Discovery must be rate-limited and restricted to authorized private networks.
 - Never claim a device is fully supported merely because it responds to ping or has an open web port.
+
+
+## Biometric and attendance devices
+Fingerprint terminals and attendance controllers are first-class inventory categories, not an afterthought. Discovery should capture IP, MAC, hostname, vendor, model, firmware, location/site, reachability, open services and last-seen time where available. Identification can use OUI, DHCP/DNS names, SNMP system fields, documented vendor APIs and approved device integrations. A generic port scan alone must never be presented as a confirmed fingerprint-terminal identity. Attendance data and biometric templates are sensitive: inventory/health monitoring must not collect fingerprint images, templates or employee attendance records unless a separately authorized integration explicitly requires them and the organization has an appropriate lawful basis and access policy.
+
+## Server and dashboard access control (mandatory)
+- No anonymous access to NETSORA AI, its server administration panel, APIs, or inventory data. Require an individual username and password before showing protected information.
+- Enforce authentication server-side on every protected route/API; hiding a page or button in the browser is not access control.
+- Store password hashes only, using Argon2id (preferred) or bcrypt with appropriate parameters; never store or log plaintext passwords.
+- Use role-based access control (administrator, operator, read-only) and per-school/site scope.
+- Require HTTPS. Add MFA for privileged accounts, login throttling, temporary lockout/backoff, session expiry/revocation, CSRF protection and audit logs.
+- Do not publish the management server, database, SSH, Winbox, SNMP or device APIs directly to the public internet. Restrict server administration to a VPN or allowlisted trusted network; expose only the authenticated HTTPS application gateway if remote use is required.
+- A device's private IP may still be visible to authorized network users; security comes from firewall/ACL policy, authentication, least privilege and segmentation, not from treating an IP address as a password.
+- Keep device credentials in an encrypted server-side secret store, never in browser localStorage or source code. Use read-only credentials wherever possible.
