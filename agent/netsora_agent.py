@@ -274,13 +274,16 @@ class Handler(BaseHTTPRequestHandler):
                     priv_protocol=str(data.get("priv_protocol", "AES")),
                     port=data.get("port", 161)).inventory()
                 ident = inventory.get("identity", {})
+                from snmpv3 import classify_snmp_identity
+                classified = classify_snmp_identity(ident)
                 snmp_rows = [{
                     "ip": host, "hostname": ident.get("sysName", ""),
-                    "model": ident.get("sysObjectID", ""),
+                    "vendor": classified["vendor"],
+                    "model": classified["model"] or ident.get("sysObjectID", ""),
                     "platform": ident.get("sysDescr", ""),
-                    "device_type": "جهاز شبكة عبر SNMP", "source": "SNMPv3",
-                    "confidence": 0.65,
-                    "evidence": ["SNMPv3 authPriv: sysName/sysDescr/sysObjectID"]
+                    "device_type": classified["device_type"], "source": "SNMPv3",
+                    "confidence": classified["confidence"],
+                    "evidence": classified["evidence"] or ["SNMPv3 identity"]
                 }]
                 canonical = merge_observations({"snmpv3": snmp_rows})
                 return self.send_json(200, {"inventory": inventory, "devices": snmp_rows,
