@@ -44,6 +44,8 @@ def _first_real(row: dict, *keys: str) -> str:
         "unknown", "unknown device", "غير معروف", "اسم غير معروف",
         "الشركة غير معروفة", "غير معروف من mac", "mac غير متاح",
         "غير محدد", "نوع غير محدد", "جهاز غير محدد",
+        "جهاز شبكة عبر snmp", "unifi network device", "network device",
+        "generic device", "unknown", "n/a", "none",
     }
     return "" if normalized in placeholders else value
 
@@ -56,6 +58,11 @@ def normalize_observation(row: dict, source: str) -> dict:
     hostname = _first_real(row, "hostname", "host-name", "host_name", "identity",
                       "neighbor_identity", "name", "device_name")
     role = _first_real(row, "device_type", "type", "role", "category")
+    # Generic adapter labels must not mask a more specific classification
+    # learned from another source (e.g. SNMP identity after a UniFi client row).
+    if role.strip().lower() in {"جهاز شبكة عبر snmp", "unifi network device",
+                                "network device", "generic device"}:
+        role = ""
     if not role:
         role = "جهاز غير محدد"
     return {
