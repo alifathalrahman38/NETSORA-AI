@@ -1,7 +1,20 @@
 import unittest
-from routeros import encode_length, encode_sentence, parse_sentence, READ_ONLY_COMMANDS
+from routeros import encode_length, encode_sentence, parse_sentence, READ_ONLY_COMMANDS, validate_router_host
 
 class RouterOSProtocolTests(unittest.TestCase):
+    def test_private_lan_host_is_accepted(self):
+        self.assertEqual(validate_router_host("10.29.0.1"), "10.29.0.1")
+
+    def test_public_or_hostname_target_is_rejected(self):
+        with self.assertRaises(ValueError):
+            validate_router_host("8.8.8.8")
+        with self.assertRaises(ValueError):
+            validate_router_host("router.example.com")
+
+    def test_loopback_target_is_rejected(self):
+        with self.assertRaises(ValueError):
+            validate_router_host("127.0.0.1")
+
     def test_length_encoding_boundaries(self):
         self.assertEqual(encode_length(127), b"\x7f")
         self.assertEqual(encode_length(128), b"\x80\x80")
