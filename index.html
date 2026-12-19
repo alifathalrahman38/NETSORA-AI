@@ -58,6 +58,22 @@ section[id]{scroll-margin-top:90px}
 .module-icon{display:grid;place-items:center;flex:0 0 42px;height:42px;border-radius:13px;background:linear-gradient(145deg,#0c6689,#383b86);color:#e8faff;font-size:22px;box-shadow:0 6px 18px #087eaf33}
 .module-copy{display:grid;gap:5px;min-width:0}.module-copy b{font-size:12px}.module-copy small{font-size:10px;line-height:1.6;color:#91a8c0}.module-arrow{margin-right:auto;color:#5dcdf3;font-size:22px}
 @media(max-width:760px){.module-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}.module-card{padding:11px 9px;gap:8px;border-radius:13px}.module-icon{flex-basis:34px;height:34px;border-radius:10px;font-size:18px}.module-copy b{font-size:11px}.module-copy small{font-size:9px}.module-arrow{font-size:18px}}
+/* Live inventory map, monitoring and analytics */
+.ops-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(240px,.85fr);gap:13px;margin:14px 0}
+.ops-map{grid-row:span 2;min-width:0}.ops-monitor,.ops-analytics{min-width:0}
+.map-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px}
+.network-map{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;min-height:135px;padding:12px;border:1px solid #203a52;border-radius:15px;background:radial-gradient(ellipse at 50% 0%,#12334b55,transparent 70%),#081522}
+.map-device{display:flex;align-items:center;gap:10px;min-width:0;padding:11px;border:1px solid #29445e;border-radius:12px;background:linear-gradient(145deg,#142a40,#0c1928)}
+.map-device-icon{display:grid;place-items:center;flex:0 0 35px;height:35px;border-radius:10px;background:#123d57;color:#69d7ff;font-size:17px}
+.map-device-main{min-width:0;flex:1}.map-device-main b{display:block;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.map-device-main small{display:block;margin-top:4px;font-size:9px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.map-device-state{width:8px;height:8px;border-radius:50%;flex:0 0 8px;background:#71839a}.map-device-state.up{background:#42d6a0;box-shadow:0 0 10px #42d6a077}.map-device-state.down{background:#f4bd55}
+.empty-state{grid-column:1/-1;display:grid;place-items:center;min-height:100px;padding:16px;text-align:center;color:#8da4bd;font-size:11px;line-height:1.9}
+.map-legend{display:flex;gap:15px;flex-wrap:wrap;margin-top:12px;color:#91a8c0;font-size:10px}.map-legend span{display:flex;align-items:center;gap:6px}.dot{width:7px;height:7px;border-radius:50%;display:inline-block}.dot.online{background:#42d6a0}.dot.pending{background:#71839a}.dot.unknown{background:#f4bd55}.map-footnote{margin-top:10px}
+.monitor-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:6px 0 12px}.monitor-stats>div{padding:11px 7px;border-radius:12px;background:#091827;border:1px solid #213a51;text-align:center}.monitor-stats b{display:block;font-size:21px}.monitor-stats small{display:block;margin-top:5px;font-size:9px}
+.monitor-feed{display:grid;gap:7px;max-height:210px;overflow:auto}.monitor-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 0;border-bottom:1px solid #203247}.monitor-item b{display:block;font-size:10px}.monitor-item small{display:block;font-size:9px;margin-top:4px}.monitor-pill{font-size:9px;white-space:nowrap;color:#9ab1c8}.full-btn{width:100%;margin-top:12px}
+.analytics-kpi{display:flex;justify-content:space-between;gap:8px;font-size:10px;color:#9ab1c8;margin-bottom:10px}.analytics-kpi b{color:#e9f6ff}
+.analytics-bars{display:grid;gap:10px}.bar-row{display:grid;grid-template-columns:90px minmax(0,1fr) 24px;align-items:center;gap:8px;font-size:10px}.bar-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#b5c9db}.bar-track{height:7px;border-radius:9px;background:#071321;overflow:hidden}.bar-fill{height:100%;border-radius:9px;background:linear-gradient(90deg,#0b93bd,#6c73e8)}.bar-value{text-align:left;color:#e7f5ff;font-variant-numeric:tabular-nums}.source-chips{display:flex;flex-wrap:wrap;gap:6px}.source-chip{padding:6px 9px;border:1px solid #2b4c67;border-radius:20px;background:#10283b;color:#a9dff3;font-size:9px}
+@media(max-width:760px){.ops-grid{grid-template-columns:1fr;gap:10px}.ops-map{grid-row:auto}.network-map{grid-template-columns:1fr 1fr;padding:8px;gap:7px}.map-device{padding:8px;gap:7px}.map-device-icon{flex-basis:30px;height:30px}.monitor-feed{max-height:180px}.bar-row{grid-template-columns:80px minmax(0,1fr) 20px}}
 </style>
 </head>
 <body><main class="shell">
@@ -72,6 +88,22 @@ section[id]{scroll-margin-top:90px}
 <nav class="nav"><button class="btn active" data-tab="home"><span>الرئيسية</span></button><button class="btn" data-tab="inventory"><span>الأجهزة</span></button><button class="btn" data-tab="discovery"><span>الاكتشاف</span></button><button class="btn" data-tab="diagnostics"><span>التشخيص</span></button><button class="btn" data-tab="security"><span>الأمان</span></button></nav>
 <section id="home">
 <div class="grid"><div class="metric"><div class="label">إجمالي الأصول</div><strong id="assetCount">0</strong><small>أجهزة محفوظة محلياً</small></div><div class="metric"><div class="label">الشركات المدعومة بالتصميم</div><strong>متعدد</strong><small>لا يعتمد على MikroTik فقط</small></div><div class="metric"><div class="label">الأجهزة المكتشفة حياً</div><strong id="liveCount">—</strong><small>نتائج آخر فحص فعلي</small></div><div class="metric"><div class="label">حالة الاتصال</div><strong class="warn" id="connectionState">غير متصل</strong><small>لا توجد قراءة حية بعد</small></div></div>
+<section class="ops-grid" aria-label="مراقبة الشبكة والتحليلات">
+<div class="panel ops-map"><div class="head"><h3>خريطة الشبكة والأجهزة</h3><span class="tag" id="mapDeviceCount">0 جهاز مرصود</span></div>
+<div class="map-toolbar"><span class="hint">عرض مبني على الأجهزة المكتشفة أو المسجلة فعلياً</span><button class="btn" onclick="showTab('discovery')">＋ اكتشاف</button></div>
+<div id="networkMap" class="network-map"><div class="empty-state">لا توجد أجهزة بعد. ابدأ اكتشاف الشبكة لعرض أجهزتك هنا.</div></div>
+<div class="map-legend"><span><i class="dot online"></i> يرد على Ping</span><span><i class="dot pending"></i> لم يُفحص</span><span><i class="dot unknown"></i> لم يرد / غير مؤكد</span></div>
+<p class="hint map-footnote">لن نرسم روابط بين الأجهزة إلا عند توفر بيانات فعلية من LLDP/MNDP أو Bridge؛ أما هذا العرض فيجمع الأجهزة حسب نوعها دون افتراض توصيلات غير مثبتة.</p>
+</div>
+<div class="panel ops-monitor"><div class="head"><h3>المراقبة والحالة</h3><span class="tag">آخر قراءة محفوظة</span></div>
+<div class="monitor-stats"><div><b id="monOnline">0</b><small>يرد على Ping</small></div><div><b id="monUnknown">0</b><small>غير محسوم</small></div><div><b id="monTotal">0</b><small>إجمالي الأصول</small></div></div>
+<div id="monitorFeed" class="monitor-feed"><div class="empty-state">لا توجد قراءات مراقبة بعد.</div></div>
+<button class="btn primary full-btn" id="homeRefresh">تحديث المراقبة</button>
+</div>
+<div class="panel ops-analytics"><div class="head"><h3>التحليلات</h3><span class="tag">حسب السجل الحالي</span></div>
+<div class="analytics-kpi"><span>توزيع أنواع الأجهزة</span><b id="analyticsTypeCount">0 نوع</b></div><div id="typeAnalytics" class="analytics-bars"><div class="empty-state">تظهر التحليلات بعد تسجيل الأجهزة.</div></div>
+<div class="analytics-kpi" style="margin-top:18px"><span>مصادر الاكتشاف</span><b id="analyticsSourceCount">0 مصدر</b></div><div id="sourceAnalytics" class="source-chips"><span class="hint">لا توجد مصادر مسجلة.</span></div>
+</div></section>
 <div class="layout"><div class="panel"><div class="head"><h3>خريطة البنية التحتية</h3><span class="tag">تصور المنصة</span></div><div class="topology"><div class="node"><b>☁</b>الإنترنت</div><span class="muted">←</span><div class="node"><b>◈</b>Router / Firewall</div><span class="muted">←</span><div class="node"><b>▦</b>Switches</div><span class="muted">←</span><div class="node"><b>⌘</b>Servers / APs / Endpoints</div></div><p class="hint">المخطط الفعلي سيُبنى من نتائج الاكتشاف والروابط وبيانات SNMP وواجهات الشركات، وليس رسماً ثابتاً.</p></div><div class="panel"><h3>التحكم السريع</h3><div class="actions"><button class="btn primary" onclick="showTab('discovery')">اكتشاف الأجهزة</button><button class="btn" onclick="showTab('inventory')">إضافة أصل</button><button class="btn" onclick="showTab('diagnostics')">التشخيص</button><button class="btn" id="exportBtn">تصدير الأصول</button></div><div class="log" id="homeLog">لم يبدأ أي فحص للشبكة. لن ندّعي وجود أجهزة لم يتم اكتشافها فعلياً.</div></div></div>
 </section>
 <section id="inventory" class="hidden"><div class="panel"><div class="head"><h3>سجل أجهزة الشبكة</h3><span class="tag">متعدد الشركات والأنواع</span></div><div class="formgrid">
