@@ -145,6 +145,22 @@ def discover(cidr: str) -> list[dict]:
             item["evidence"].append("مطابقة بادئة MAC (OUI)")
     return results
 
+def capabilities_payload() -> dict:
+    """Advertise only capabilities that are implemented in this local Agent."""
+    return {
+        "discovery": ["icmp", "arp", "reverse_dns", "tcp_fingerprint"],
+        "snmp": {"available": True, "status": "optional_dependency", "version": "v3",
+            "security": "authPriv", "mode": "read_only",
+            "note": "Requires optional pysnmp>=7,<8; UDP/161; private IPv4 target only."},
+        "unifi_api": {"available": True, "platforms": ["UniFi OS", "UDM", "UDM Pro"],
+            "transport": "verified HTTPS", "mode": "read_only", "credential_storage": "none"},
+        "routeros_api_ssl": {"available": True, "versions": ["6.49", "7"],
+            "mode": "read_only", "transport": "TLS/API-SSL", "credential_storage": "none"},
+        "remote_access": {"enabled": False, "status": "not_configured",
+            "reason": "No authenticated pairing, remote connector or cloud relay is implemented."},
+        "device_management": False
+    }
+
 def validate_agent_host(host: str) -> bool:
     """Reject unexpected Host headers to reduce DNS-rebinding exposure."""
     return (host or "").lower() in ALLOWED_HOSTS
@@ -182,11 +198,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/health":
             return self.send_json(200, {"name": "NETSORA Local Agent", "version": VERSION, "status": "ready"})
         if self.path == "/capabilities":
-            return self.send_json(200, {"discovery": ["icmp", "arp", "reverse_dns", "tcp_fingerprint"],
-                "snmp": {"available": True, "status": "optional_dependency", "version": "v3", "security": "authPriv", "mode": "read_only", "note": "Requires optional pysnmp>=7,<8; UDP/161; private IPv4 target only."},
-                "unifi_api": {"available": True, "platforms": ["UniFi OS", "UDM", "UDM Pro"], "transport": "verified HTTPS", "mode": "read_only", "credential_storage": "none"},
-                "routeros_api_ssl": {"available": True, "versions": ["6.49", "7"], "mode": "read_only", "transport": "TLS/API-SSL", "credential_storage": "none"},
-                "remote_access": False, "device_management": False})
+            return self.send_json(200, capabilities_payload())
         self.send_json(404, {"error": "Not found"})
     def do_POST(self):
         if not self.host_allowed(): return
