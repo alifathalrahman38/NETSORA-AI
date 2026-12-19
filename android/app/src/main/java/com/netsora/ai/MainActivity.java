@@ -176,6 +176,19 @@ public class MainActivity extends Activity {
         }
         try { latch.await(180, TimeUnit.SECONDS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
         pool.shutdownNow();
+        // Refresh ARP after probes: successful TCP connections may have populated the kernel cache.
+        final Map<String, String> refreshedArp = readArpTable();
+        synchronized (devices) {
+            for (int i = 0; i < devices.length(); i++) {
+                JSONObject device = devices.optJSONObject(i);
+                if (device == null) continue;
+                String ip = device.optString("ip", "");
+                String mac = refreshedArp.get(ip);
+                if (mac != null && !mac.isEmpty()) {
+                    try { device.put("mac", mac); } catch (org.json.JSONException ignored) {}
+                }
+            }
+        }
         JSONObject result = new JSONObject();
         try {
             result.put("devices", devices);
