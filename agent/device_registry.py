@@ -38,7 +38,7 @@ def _first(row: dict, *keys: str) -> str:
 
 def normalize_observation(row: dict, source: str) -> dict:
     """Convert one adapter row into the common inventory contract."""
-    ip = _ip(_first(row, "ip", "address", "ip_address", "management_ip"))
+    ip = _ip(_first(row, "ip", "host", "address", "ip_address", "management_ip"))
     mac = _mac(_first(row, "mac", "mac-address", "mac_address"))
     vendor = _first(row, "vendor", "manufacturer")
     model = _first(row, "model", "board", "neighbor_board", "product")
