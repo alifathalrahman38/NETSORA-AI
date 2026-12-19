@@ -1,6 +1,6 @@
 import unittest
 import ipaddress
-from netsora_agent import validate_network, classify, vendor_from_mac
+from netsora_agent import validate_network, validate_monitor_targets, classify, vendor_from_mac
 
 class DiscoveryTests(unittest.TestCase):
     def test_school_size_subnet_is_allowed(self):
@@ -15,6 +15,20 @@ class DiscoveryTests(unittest.TestCase):
     def test_public_subnet_is_rejected(self):
         with self.assertRaises(ValueError):
             validate_network("8.8.8.0/24")
+
+    def test_monitor_accepts_private_ipv4(self):
+        self.assertEqual(validate_monitor_targets(["10.29.0.1", "192.168.1.2"]), ["10.29.0.1", "192.168.1.2"])
+
+    def test_monitor_deduplicates_addresses(self):
+        self.assertEqual(validate_monitor_targets(["10.29.0.1", "10.29.0.1"]), ["10.29.0.1"])
+
+    def test_monitor_rejects_public_address(self):
+        with self.assertRaises(ValueError):
+            validate_monitor_targets(["8.8.8.8"])
+
+    def test_monitor_rejects_large_batch(self):
+        with self.assertRaises(ValueError):
+            validate_monitor_targets(["10.0.0.1"] * 101)
 
     def test_attendance_port_is_only_a_likely_match(self):
         label, confidence, evidence = classify([4370], "")
