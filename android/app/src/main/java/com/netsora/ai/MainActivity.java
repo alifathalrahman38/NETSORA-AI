@@ -75,7 +75,7 @@ public class MainActivity extends Activity {
     }
 
     private class NativeBridge {
-        @JavascriptInterface public String version() { return "0.5.0-android-native"; }
+        @JavascriptInterface public String version() { return "0.5.2-android-native"; }
 
         @JavascriptInterface public String localNetworkCidr() {
             try {
@@ -179,6 +179,7 @@ public class MainActivity extends Activity {
                             d.put("ip", ip);
                             d.put("hostname", reverseName(ip));
                             d.put("mac", arp.containsKey(ip) ? arp.get(ip) : "");
+                            d.put("mac_status", arp.containsKey(ip) ? "مستخرج من جدول الجيران" : "غير متاح من Android؛ يلزم مصدر الراوتر");
                             d.put("vendor", "غير معروف — يلزم ARP/SNMP أو واجهة الشركة");
                             d.put("type", classify(open));
                             d.put("confidence", open.length() > 0 ? 0.55 : 0.2);
@@ -208,6 +209,7 @@ public class MainActivity extends Activity {
                 if (mac != null && !mac.isEmpty()) {
                     try {
                         device.put("mac", mac);
+                        device.put("mac_status", "مستخرج بعد الفحص من جدول الجيران");
                         String vendor = vendorFromMac(mac);
                         device.put("vendor", vendor);
                         if (!"غير معروف من MAC".equals(vendor)) {
