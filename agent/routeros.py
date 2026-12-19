@@ -85,11 +85,8 @@ def read_sentence(sock) -> list[str]:
 def parse_sentence(words: list[str]) -> dict:
     result = {"type": words[0] if words else ""}
     for word in words[1:]:
-        if word.startswith("= ") and "=" in word[2:]:
-            key, value = word[2:].split("=", 1)
-            result[key] = value
-        elif word.startswith("=."):
-            key, _, value = word[2:].partition("=")
+        if word.startswith("=") and "=" in word[1:]:
+            key, value = word[1:].split("=", 1)
             result[key] = value
     return result
 
