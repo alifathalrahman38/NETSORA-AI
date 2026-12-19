@@ -200,7 +200,7 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, json.JSONDecodeError) as exc:
             return self.send_json(400, {"error": str(exc)})
         except Exception:
-            return self.send_json(502, {"error": "Router connection/discovery failed. Verify API-SSL, trusted certificate, credentials and LAN reachability."})
+            return self.send_json(502, {"error": "Device connection/discovery failed. Verify the device API, trusted certificate or SNMPv3 settings, credentials and LAN reachability."})
     def log_message(self, *_):
         pass
 
