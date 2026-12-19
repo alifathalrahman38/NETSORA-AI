@@ -237,6 +237,7 @@ public class MainActivity extends Activity {
 
     private Map<String, String> readArpTable() {
         Map<String, String> entries = new HashMap<>();
+        // First try the legacy kernel ARP table. Access can be restricted on newer Android builds.
         try (BufferedReader reader = new BufferedReader(new FileReader("/proc/net/arp"))) {
             String line;
             reader.readLine();
@@ -247,6 +248,28 @@ public class MainActivity extends Activity {
                     entries.put(fields[0], fields[3].toUpperCase());
                 }
             }
+        } catch (Exception ignored) {}
+        // Fallback to the Android/Linux neighbour table. This may also be restricted by the OS.
+        try {
+            Process process = new ProcessBuilder("ip", "neigh", "show").redirectErrorStream(true).start();
+            try (BufferedReader reader = new BufferedReader(new java.io.InputStreamReader(process.getInputStream()))) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    String[] fields = line.trim().split("\\s+");
+                    if (fields.length < 4) continue;
+                    String ip = fields[0];
+                    for (int i = 1; i + 1 < fields.length; i++) {
+                        if ("lladdr".equalsIgnoreCase(fields[i])
+                                && fields[i + 1].matches("(?i)([0-9a-f]{2}:){5}[0-9a-f]{2}")
+                                && !fields[i + 1].equalsIgnoreCase("00:00:00:00:00:00")) {
+                            entries.put(ip, fields[i + 1].toUpperCase());
+                            break;
+                        }
+                    }
+                }
+            }
+            process.waitFor(2, TimeUnit.SECONDS);
+            process.destroy();
         } catch (Exception ignored) {}
         return entries;
     }
