@@ -74,6 +74,11 @@ section[id]{scroll-margin-top:90px}
 .analytics-kpi{display:flex;justify-content:space-between;gap:8px;font-size:10px;color:#9ab1c8;margin-bottom:10px}.analytics-kpi b{color:#e9f6ff}
 .analytics-bars{display:grid;gap:10px}.bar-row{display:grid;grid-template-columns:90px minmax(0,1fr) 24px;align-items:center;gap:8px;font-size:10px}.bar-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#b5c9db}.bar-track{height:7px;border-radius:9px;background:#071321;overflow:hidden}.bar-fill{height:100%;border-radius:9px;background:linear-gradient(90deg,#0b93bd,#6c73e8)}.bar-value{text-align:left;color:#e7f5ff;font-variant-numeric:tabular-nums}.source-chips{display:flex;flex-wrap:wrap;gap:6px}.source-chip{padding:6px 9px;border:1px solid #2b4c67;border-radius:20px;background:#10283b;color:#a9dff3;font-size:9px}
 @media(max-width:760px){.ops-grid{grid-template-columns:1fr;gap:10px}.ops-map{grid-row:auto}.network-map{grid-template-columns:1fr 1fr;padding:8px;gap:7px}.map-device{padding:8px;gap:7px}.map-device-icon{flex-basis:30px;height:30px}.monitor-feed{max-height:180px}.bar-row{grid-template-columns:80px minmax(0,1fr) 20px}}
+
+/* Interactive device inspector */
+.map-device{width:100%;text-align:right;color:var(--txt);font:inherit;cursor:pointer;transition:border-color .15s,transform .15s}.map-device:hover,.map-device.selected{border-color:#42d5ff;transform:translateY(-1px);background:linear-gradient(145deg,#193954,#10243a)}
+.map-inspector{margin-top:12px;padding:14px;border:1px solid #31516b;border-radius:14px;background:#081624}.map-inspector h4{margin:0 0 10px;font-size:13px;color:#67d9ff}.inspector-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.inspector-field{padding:9px;border-radius:9px;background:#102338;min-width:0}.inspector-field small{display:block;color:#8da4bd;font-size:9px;margin-bottom:5px}.inspector-field b{display:block;font-size:11px;overflow-wrap:anywhere;direction:auto}.inspector-empty{color:#91a8c0;font-size:11px;line-height:1.8}
+@media(max-width:760px){.inspector-grid{grid-template-columns:1fr 1fr}}
 </style>
 </head>
 <body><main class="shell">
@@ -92,6 +97,7 @@ section[id]{scroll-margin-top:90px}
 <div class="panel ops-map"><div class="head"><h3>خريطة الشبكة والأجهزة</h3><span class="tag" id="mapDeviceCount">0 جهاز مرصود</span></div>
 <div class="map-toolbar"><span class="hint">عرض مبني على الأجهزة المكتشفة أو المسجلة فعلياً</span><button class="btn" onclick="showTab('discovery')">＋ اكتشاف</button></div>
 <div id="networkMap" class="network-map"><div class="empty-state">لا توجد أجهزة بعد. ابدأ اكتشاف الشبكة لعرض أجهزتك هنا.</div></div>
+<div id="mapInspector" class="map-inspector"><div class="inspector-empty">اضغط على أي جهاز في الخريطة لعرض تفاصيله الفنية.</div></div>
 <div class="map-legend"><span><i class="dot online"></i> يرد على Ping</span><span><i class="dot pending"></i> لم يُفحص</span><span><i class="dot unknown"></i> لم يرد / غير مؤكد</span></div>
 <p class="hint map-footnote">لن نرسم روابط بين الأجهزة إلا عند توفر بيانات فعلية من LLDP/MNDP أو Bridge؛ أما هذا العرض فيجمع الأجهزة حسب نوعها دون افتراض توصيلات غير مثبتة.</p>
 </div>
@@ -148,6 +154,13 @@ section[id]{scroll-margin-top:90px}
 const KEY='netsora_assets_v2',AGENT='http://127.0.0.1:8765',SOURCE_KEY='netsora_inventory_sources_v1';let lastDiscovered=[];
 function readInventorySources(){try{return JSON.parse(localStorage.getItem(SOURCE_KEY)||'{}')}catch{return {}}}
 async function syncUnifiedInventory(source,rows){const sources=readInventorySources();sources[source]=rows.map(x=>({...x,ip:x.ip||x.host||x.address||'',mac:x.mac||x['mac-address']||''}));localStorage.setItem(SOURCE_KEY,JSON.stringify(sources));const merged=await agentRequest('/inventory/merge',{method:'POST',timeoutMs:20000,body:JSON.stringify({sources})});const assets=(merged.devices||[]).map(d=>({name:d.hostname||d.model||d.role||'جهاز مكتشف',host:d.ip||'',mac:d.mac||'',vendor:d.vendor||'غير معروف',type:d.role||'غير محدد',protocol:(d.sources||[]).join(' + '),site:'غير محدد',model:d.model||'',status:d.status||'تم رصده',confidence:d.confidence||0,evidence:d.evidence||[],source:(d.sources||[]).join(' + '),sources:d.sources||[],conflicts:d.conflicts||[],registryId:d.id,platform:d.platform||'',version:d.version||'',interface:d.interface||'',bridge:d.bridge||'',bridgePort:d.bridge_port||'',vlan:d.vlan_id??d.vlan??'',kind:'سجل موحد'})).filter(x=>x.host||x.mac);mergeAssets(assets);return merged;}
+function showMapDevice(a,selected){
+ document.querySelectorAll('.map-device.selected').forEach(x=>x.classList.remove('selected'));if(selected)selected.classList.add('selected');
+ const box=document.getElementById('mapInspector');if(!box)return;box.innerHTML='';
+ const heading=document.createElement('h4');heading.textContent='تفاصيل الجهاز · '+(a.name||a.type||'جهاز شبكة');box.append(heading);
+ const fields=[['IP',a.host],['MAC',a.mac],['الشركة المصنعة',a.vendor],['الموديل',a.model],['نوع الجهاز',a.type],['النظام / المنصة',a.platform],['الإصدار',a.version],['الواجهة',a.interface],['Bridge',a.bridge],['منفذ السويتش',a.bridgePort],['VLAN',a.vlan],['PVID',a.bridgePvid],['حالة Ping',a.pingStatus],['زمن الاستجابة',a.pingLatencyMs!==undefined?a.pingLatencyMs+' ms':''],['مصدر الاكتشاف',a.source||(a.sources||[]).join('، ')],['أدلة التصنيف',(a.evidence||[]).join('، ')],['درجة الثقة',a.confidence!==undefined?a.confidence:'']].filter(x=>x[1]!==undefined&&x[1]!==null&&String(x[1])!=='');
+ const grid=document.createElement('div');grid.className='inspector-grid';fields.forEach(([label,value])=>{const cell=document.createElement('div');cell.className='inspector-field';const small=document.createElement('small');small.textContent=label;const val=document.createElement('b');val.textContent=String(value);cell.append(small,val);grid.append(cell)});if(!fields.length){const empty=document.createElement('div');empty.className='inspector-empty';empty.textContent='لا توجد بيانات إضافية لهذا الجهاز حتى الآن.';grid.append(empty)}box.append(grid);
+}
 function renderHomeInsights(){
  const assets=getAssets(),map=document.getElementById('networkMap');if(!map)return;
  const count=assets.length,online=assets.filter(x=>(x.pingStatus||'').startsWith('يرد')).length;
@@ -158,7 +171,7 @@ function renderHomeInsights(){
  if(!count)map.innerHTML='<div class="empty-state">لا توجد أجهزة بعد. ابدأ اكتشاف الشبكة لعرض أجهزتك هنا.</div>';
  else{
   [...assets].sort((a,b)=>String(a.type||'').localeCompare(String(b.type||''))).slice(0,24).forEach(a=>{
-   const item=document.createElement('div');item.className='map-device';
+   const item=document.createElement('button');item.type='button';item.className='map-device';item.setAttribute('aria-label','عرض تفاصيل '+(a.name||a.host||'الجهاز'));item.addEventListener('click',()=>showMapDevice(a,item));
    const icon=document.createElement('span');icon.className='map-device-icon';icon.textContent=/راوتر|Firewall/i.test(a.type||'')?'◈':/سويتش/i.test(a.type||'')?'▦':/كاميرا|NVR/i.test(a.type||'')?'◉':/بصمة|حضور/i.test(a.type||'')?'▣':/نقطة وصول|Wi-Fi/i.test(a.type||'')?'⌁':'⌘';
    const main=document.createElement('span');main.className='map-device-main';const title=document.createElement('b');title.textContent=a.name||a.type||'جهاز شبكة';const sub=document.createElement('small');sub.textContent=[a.host||a.mac||'عنوان غير متاح',a.type||'نوع غير محدد'].join(' · ');main.append(title,sub);
    const state=document.createElement('i');state.className='map-device-state '+((a.pingStatus||'').startsWith('يرد')?'up':a.pingStatus?'down':'');state.title=a.pingStatus||'لم يتم فحص الحالة';item.append(icon,main,state);map.append(item);
