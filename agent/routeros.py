@@ -134,6 +134,32 @@ def classify_neighbor_observation(platform: str = "", board: str = "",
     if "aruba" in values:
         return "Aruba network device", 0.90, evidence
     return "غير محدد — بيانات الجار لا تكفي", 0.0, evidence
+def merge_bridge_host_observations(devices: list[dict], bridge_hosts: list[dict]) -> list[dict]:
+    """Retain learned bridge MACs even when ARP/DHCP has no IP for them."""
+    by_mac = {}
+    for device in devices:
+        mac = str(device.get("mac", "")).replace("-", ":").lower()
+        if mac:
+            device["mac"] = mac
+            by_mac[mac] = device
+    for row in bridge_hosts:
+        mac = str(row.get("mac-address", "")).replace("-", ":").lower()
+        if not mac:
+            continue
+        item = by_mac.get(mac)
+        if item is None:
+            item = {"ip": "", "mac": mac, "interface": row.get("on-interface", ""),
+                    "hostname": "", "source": "Bridge table", "reachable": None}
+            devices.append(item)
+            by_mac[mac] = item
+        elif "Bridge table" not in item.get("source", ""):
+            item["source"] = (item.get("source", "") + " + Bridge table").strip(" +")
+        item["bridge"] = row.get("bridge", "") or item.get("bridge", "")
+        item["bridge_port"] = row.get("on-interface", "") or item.get("bridge_port", "")
+        item["vlan_id"] = row.get("vid", "") or item.get("vlan_id", "")
+        item["bridge_host_flags"] = row.get("flags", "")
+    return devices
+
 def enrich_bridge_port_details(devices: list[dict], bridge_ports: list[dict]) -> list[dict]:
     """Attach configured bridge-port facts to devices learned on those ports."""
     ports = {}
@@ -288,17 +314,10 @@ class RouterOSClient:
                 item["hostname"] = item.get("hostname") or row.get("identity", "")
                 item["source"] = item["source"] + " + Neighbor discovery"
 
-        for row in result.get("bridge_hosts", []):
-            mac = row.get("mac-address", "").lower()
-            item = by_mac.get(mac)
-            if item is not None:
-                item["bridge"] = row.get("bridge", "")
-                item["bridge_port"] = row.get("on-interface", "")
-                item["vlan_id"] = row.get("vid", "")
-                item["source"] += " + Bridge table"
-
-        enrich_bridge_port_details(list(discovered.values()), result.get("bridge_ports", []))
-        result["devices"] = list(discovered.values())
+        bridge_devices = merge_bridge_host_observations(
+            list(discovered.values()), result.get("bridge_hosts", []))
+        enrich_bridge_port_details(bridge_devices, result.get("bridge_ports", []))
+        result["devices"] = bridge_devices
         result["arp_count"] = len(result.get("arp", []))
         result["dhcp_lease_count"] = len(result.get("dhcp_leases", []))
         result["neighbor_count"] = len(result.get("neighbors", []))
