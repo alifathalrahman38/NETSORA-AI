@@ -55,7 +55,7 @@ public class MainActivity extends Activity {
     }
 
     private class NativeBridge {
-        @JavascriptInterface public String version() { return "0.2.0-android-native"; }
+        @JavascriptInterface public String version() { return "0.4.0-android-native"; }
 
         @JavascriptInterface public void startDiscovery(final String cidr) {
             final String base;
@@ -64,40 +64,62 @@ public class MainActivity extends Activity {
                 deliverError(e.getMessage());
                 return;
             }
-            new Thread(() -> scan24(base), "netsora-scan").start();
+            new Thread(() -> scanCidr(base), "netsora-scan").start();
         }
     }
 
-    private String validateCidr(String cidr) throws Exception {
-        if (cidr == null || !cidr.matches("\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}/24"))
-            throw new Exception("نسخة الهاتف الحالية تفحص شبكة IPv4 واحدة /24 فقط.");
-        String ip = cidr.substring(0, cidr.indexOf('/'));
+    private static long ipToLong(String ip) throws Exception {
         String[] p = ip.split("\\.");
-        int[] n = new int[4];
-        for (int i=0;i<4;i++) { n[i]=Integer.parseInt(p[i]); if(n[i]<0||n[i]>255) throw new Exception("عنوان الشبكة غير صحيح."); }
-        if (n[3] != 0) throw new Exception("اكتب عنوان الشبكة بصيغة مثل 192.168.1.0/24.");
-        boolean privateRange = n[0] == 10
-            || (n[0] == 172 && n[1] >= 16 && n[1] <= 31)
-            || (n[0] == 192 && n[1] == 168);
-        if (!privateRange) throw new Exception("الفحص من الهاتف مسموح فقط داخل نطاق IPv4 خاص: 10.x.x.x أو 172.16-31.x.x أو 192.168.x.x.");
-        return n[0]+"."+n[1]+"."+n[2]+".";
+        if (p.length != 4) throw new Exception("عنوان IPv4 غير صحيح.");
+        long value = 0;
+        for (String part : p) {
+            int n;
+            try { n = Integer.parseInt(part); } catch (Exception e) { throw new Exception("عنوان IPv4 غير صحيح."); }
+            if (n < 0 || n > 255) throw new Exception("عنوان IPv4 غير صحيح.");
+            value = (value << 8) | n;
+        }
+        return value;
     }
 
-    private void scan24(String base) {
+    private static String longToIp(long value) {
+        return ((value >> 24) & 255) + "." + ((value >> 16) & 255) + "." + ((value >> 8) & 255) + "." + (value & 255);
+    }
+
+    private long[] validateCidr(String cidr) throws Exception {
+        if (cidr == null || !cidr.matches("\\\\d{1,3}\\\\.\\\\d{1,3}\\\\.\\\\d{1,3}\\\\.\\\\d{1,3}/(?:21|22|23|24)"))
+            throw new Exception("أدخل شبكة خاصة بصيغة /21 أو /22 أو /23 أو /24. الحد الأقصى 2046 عنواناً.");
+        String[] parts = cidr.split("/");
+        long address = ipToLong(parts[0]);
+        int prefix = Integer.parseInt(parts[1]);
+        long mask = (0xffffffffL << (32 - prefix)) & 0xffffffffL;
+        long network = address & mask;
+        long broadcast = network | (~mask & 0xffffffffL);
+        if (address != network) throw new Exception("اكتب عنوان الشبكة الأساسي، مثال: 10.29.0.0/21.");
+        int a = (int)((network >> 24) & 255), b = (int)((network >> 16) & 255);
+        boolean privateRange = a == 10 || (a == 172 && b >= 16 && b <= 31) || (a == 192 && b == 168);
+        if (!privateRange) throw new Exception("الفحص مسموح فقط داخل نطاق IPv4 خاص.");
+        return new long[]{network + 1, broadcast - 1, network, prefix};
+    }
+
+    private void scanCidr(String cidr) {
+        final long[] range;
+        try { range = validateCidr(cidr); }
+        catch (Exception e) { deliverError(e.getMessage()); return; }
         final JSONArray devices = new JSONArray();
         final AtomicInteger completed = new AtomicInteger(0);
-        final CountDownLatch latch = new CountDownLatch(254);
-        ExecutorService pool = Executors.newFixedThreadPool(32);
-        for (int host=1; host<=254; host++) {
-            final String ip = base + host;
+        int total = (int)(range[1] - range[0] + 1);
+        final CountDownLatch latch = new CountDownLatch(total);
+        ExecutorService pool = Executors.newFixedThreadPool(48);
+        for (long host = range[0]; host <= range[1]; host++) {
+            final String ip = longToIp(host);
             pool.execute(() -> {
                 try {
                     JSONArray open = new JSONArray();
                     boolean alive = false;
-                    try { alive = InetAddress.getByName(ip).isReachable(180); } catch (Exception ignored) {}
+                    try { alive = InetAddress.getByName(ip).isReachable(250); } catch (Exception ignored) {}
                     for (int port : PORTS) {
-                        try (Socket s = new Socket()) {
-                            s.connect(new InetSocketAddress(ip, port), 140);
+                        try (Socket socket = new Socket()) {
+                            socket.connect(new InetSocketAddress(ip, port), 180);
                             open.put(port); alive = true;
                         } catch (Exception ignored) {}
                     }
@@ -107,7 +129,7 @@ public class MainActivity extends Activity {
                             d.put("ip", ip);
                             d.put("hostname", reverseName(ip));
                             d.put("mac", "");
-                            d.put("vendor", "غير معروف — Android لا يتيح MAC لكل الأجهزة");
+                            d.put("vendor", "غير معروف — يلزم ARP/SNMP أو واجهة الشركة");
                             d.put("type", classify(open));
                             d.put("confidence", open.length() > 0 ? 0.55 : 0.2);
                             d.put("open_ports", open);
@@ -121,15 +143,15 @@ public class MainActivity extends Activity {
                 } finally { completed.incrementAndGet(); latch.countDown(); }
             });
         }
-        try { latch.await(90, TimeUnit.SECONDS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        try { latch.await(180, TimeUnit.SECONDS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
         pool.shutdownNow();
         JSONObject result = new JSONObject();
         try {
             result.put("devices", devices);
             result.put("scanned", completed.get());
-            result.put("cidr", base + "0/24");
-            result.put("engine", "Android native TCP/ICMP discovery");
-            result.put("note", "MAC/OUI وSNMP وواجهات الشركات غير متاحة في هذا الفحص الأولي.");
+            result.put("cidr", longToIp(range[2]) + "/" + range[3]);
+            result.put("engine", "Android native bounded IPv4 discovery");
+            result.put("note", "اكتشاف IP واسم المضيف ومؤشرات الخدمات؛ MAC/OUI والتعرف المؤكد على الموديل يتطلبان وصولاً محلياً إلى ARP أو SNMP أو API.");
         } catch (Exception ignored) {}
         final String payload = result.toString();
         mainHandler.post(() -> webView.evaluateJavascript("window.onNativeDiscoveryResult(" + JSONObject.quote(payload) + ")", null));
