@@ -38,7 +38,7 @@ public class MainActivity extends Activity {
     private WebView webView;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private static final String HOME = "https://alifathalrahman38.github.io/NETSORA-AI/";
-    private static final int[] PORTS = {80, 443, 22, 554, 8291, 9100, 3389, 5000, 8080, 4370, 37777, 8000, 34567, 8728, 8729};
+    private static final int[] PORTS = {80, 443, 22, 139, 445, 554, 8291, 9100, 3389, 5000, 8080, 4370, 37777, 8000, 34567, 8728, 8729};
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
