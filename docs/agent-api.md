@@ -27,6 +27,10 @@ Returns router identity, system resource information, routerboard information, a
 
 Returns interface names, types, running/disabled states, byte and packet counters, and link-down counters where RouterOS supplies them.
 
+### `GET /api/router/devices`
+
+Combines entries already present in the RouterOS ARP and DHCP lease tables. Returns IP, MAC address, interface, optional hostname, source table, and lease status where available. This is passive table-based discovery: it does not scan every address in a subnet and cannot guarantee that silent or sleeping clients appear.
+
 ### `GET /api/router/diagnostics`
 
 Returns:
