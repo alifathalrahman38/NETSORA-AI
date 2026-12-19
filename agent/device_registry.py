@@ -1,0 +1,127 @@
+"""Canonical, source-aware device registry for NETSORA AI.
+
+The registry merges observations by MAC first, then private IPv4 address.
+It preserves source provenance and conflicting values instead of silently
+overwriting evidence. It performs no network operations.
+"""
+from __future__ import annotations
+
+import ipaddress
+import re
+from typing import Any
+
+def _clean(value: Any) -> str:
+    return str(value).strip() if value is not None else ""
+
+def _mac(value: Any) -> str:
+    raw = _clean(value).replace("-", ":").lower()
+    if re.fullmatch(r"(?:[0-9a-f]{2}:){5}[0-9a-f]{2}", raw):
+        return raw
+    return ""
+
+def _ip(value: Any) -> str:
+    raw = _clean(value)
+    try:
+        parsed = ipaddress.ip_address(raw)
+        if parsed.version == 4 and parsed.is_private and not parsed.is_loopback:
+            return str(parsed)
+    except ValueError:
+        pass
+    return ""
+
+def _first(row: dict, *keys: str) -> str:
+    for key in keys:
+        value = _clean(row.get(key))
+        if value:
+            return value
+    return ""
+
+def normalize_observation(row: dict, source: str) -> dict:
+    """Convert one adapter row into the common inventory contract."""
+    ip = _ip(_first(row, "ip", "address", "ip_address", "management_ip"))
+    mac = _mac(_first(row, "mac", "mac-address", "mac_address"))
+    vendor = _first(row, "vendor", "manufacturer")
+    model = _first(row, "model", "board", "neighbor_board", "product")
+    hostname = _first(row, "hostname", "host-name", "host_name", "identity",
+                      "neighbor_identity", "name", "device_name")
+    role = _first(row, "device_type", "type", "role", "category")
+    if not role:
+        role = "جهاز غير محدد"
+    return {
+        "ip": ip, "mac": mac, "hostname": hostname, "vendor": vendor,
+        "model": model, "role": role,
+        "platform": _first(row, "platform", "neighbor_platform", "os"),
+        "version": _first(row, "version", "neighbor_version", "os_version"),
+        "interface": _first(row, "interface", "port", "if_name"),
+        "bridge": _first(row, "bridge", "bridge_port_bridge"),
+        "bridge_port": _first(row, "bridge_port", "on-interface"),
+        "vlan_id": _first(row, "vlan_id", "vid", "pvid", "bridge_port_pvid"),
+        "status": _first(row, "status", "state", "lease_status"),
+        "confidence": row.get("confidence", row.get("classification_confidence", 0.0)),
+        "evidence": list(row.get("evidence", row.get("classification_evidence", [])))
+                    if isinstance(row.get("evidence", row.get("classification_evidence", [])), list)
+                    else [],
+        "sources": [source],
+        "source_records": [{"source": source, "raw": row}],
+    }
+
+def merge_observations(source_rows: dict[str, list[dict]]) -> list[dict]:
+    """Merge rows from local discovery, RouterOS, UniFi and SNMPv3."""
+    devices: list[dict] = []
+    by_mac: dict[str, dict] = {}
+    by_ip: dict[str, dict] = {}
+
+    for source, rows in source_rows.items():
+        if not isinstance(rows, list):
+            continue
+        for raw in rows:
+            if not isinstance(raw, dict):
+                continue
+            item = normalize_observation(raw, str(source))
+            if not item["ip"] and not item["mac"] and not item["hostname"]:
+                continue
+            existing = by_mac.get(item["mac"]) if item["mac"] else None
+            if existing is None and item["ip"]:
+                existing = by_ip.get(item["ip"])
+            if existing is None:
+                existing = {
+                    "id": "device-" + str(len(devices) + 1).zfill(4),
+                    "ip": "", "mac": "", "hostname": "", "vendor": "",
+                    "model": "", "role": "جهاز غير محدد", "platform": "",
+                    "version": "", "interface": "", "bridge": "",
+                    "bridge_port": "", "vlan_id": "", "status": "",
+                    "confidence": 0.0, "evidence": [], "sources": [],
+                    "source_records": [], "conflicts": [],
+                }
+                devices.append(existing)
+            # Prefer populated values; record disagreements for operator review.
+            for field in ("ip", "mac", "hostname", "vendor", "model", "role",
+                          "platform", "version", "interface", "bridge",
+                          "bridge_port", "vlan_id", "status"):
+                incoming = item[field]
+                current = existing[field]
+                if not incoming:
+                    continue
+                if not current or (field == "role" and current == "جهاز غير محدد"):
+                    existing[field] = incoming
+                elif current != incoming and field in ("ip", "mac", "hostname", "vendor", "model"):
+                    conflict = {"field": field, "values": [current, incoming]}
+                    if conflict not in existing["conflicts"]:
+                        existing["conflicts"].append(conflict)
+            try:
+                existing["confidence"] = max(float(existing["confidence"] or 0),
+                                             float(item["confidence"] or 0))
+            except (TypeError, ValueError):
+                pass
+            for evidence in item["evidence"]:
+                if evidence not in existing["evidence"]:
+                    existing["evidence"].append(evidence)
+            if source not in existing["sources"]:
+                existing["sources"].append(source)
+            existing["source_records"].extend(item["source_records"])
+            if existing["mac"]:
+                by_mac[existing["mac"]] = existing
+            if existing["ip"]:
+                by_ip[existing["ip"]] = existing
+
+    return devices
