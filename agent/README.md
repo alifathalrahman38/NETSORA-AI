@@ -35,3 +35,10 @@ Every manufacturer integration must normalize into one common inventory model:
 - events: link changes, resource thresholds, reachability, service health
 
 Read-only access is the default. Any write operation must show the proposed change and require explicit operator approval.
+
+
+## RouterOS API adapter (new, read-only)
+
+A first native RouterOS API adapter is available in `routeros.py` for RouterOS 6.49 and 7. It uses the RouterOS API sentence protocol over **API-SSL (TCP/8729)**, verifies TLS certificates by default, and permits only an explicit allowlist of `/print` commands for identity, resources, routerboard, interfaces, IP addresses, routes, and services. It does not expose configuration-write, reboot, or account-management commands. Unit tests cover protocol framing, reply parsing, and the read-only command guard.
+
+This adapter is a library component only at this stage: it is not yet exposed through the dashboard or local Agent HTTP API, and no credentials are stored. Configure a dedicated least-privilege RouterOS account and a trusted API-SSL certificate before a controlled local test. Do not enable the plain-text API on an untrusted network or expose API-SSL to the public internet. The next integration step is a short-lived local credential flow and a sanitized dashboard response, followed by tests against both RouterOS 6.49 and 7 hardware.
