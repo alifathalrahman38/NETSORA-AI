@@ -63,7 +63,7 @@ public class MainActivity extends Activity {
     }
 
     private class NativeBridge {
-        @JavascriptInterface public String version() { return "0.4.1-android-native"; }
+        @JavascriptInterface public String version() { return "0.4.2-android-native"; }
 
         @JavascriptInterface public String localNetworkCidr() {
             try {
