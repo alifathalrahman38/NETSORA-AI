@@ -1,28 +1,28 @@
 # NETSORA AI — Local Network Agent
 
-This directory contains the first read-only MikroTik integration prototype.
+This directory contains the first read-only MikroTik integration prototype. The approved product direction is now a cloud-managed platform with secure site-initiated connectivity, similar in user experience to a UniFi cloud dashboard.
 
-## Security model
-- Run the agent on a trusted computer inside the school network, or on a host reachable only through a VPN.
-- Do not expose RouterOS API (8728/8729) or this agent directly to the public internet.
-- Use a dedicated MikroTik account with read-only policy only.
-- Set a long random `NETSORA_AGENT_TOKEN`; never commit real credentials.
-- The current browser dashboard is not connected to this agent yet. This service is a separate integration milestone.
+## Important current status
+The current agent is **not** a cloud connector and does not yet provide remote access. It has not been tested against a real school router. See [Cloud Remote Access Architecture](../docs/cloud-remote-access.md) for the approved target design and delivery phases.
 
-## Supported router versions
-The prototype uses the RouterOS binary API and is intended for RouterOS 6.49 and 7. Use API port 8728 only inside a trusted private network/VPN. TLS API on 8729 should be configured with certificate validation before production use.
+## Security rules
+- Do not expose RouterOS API (8728/8729), WinBox, SSH, WebFig, or this agent directly to the public internet.
+- Use a dedicated MikroTik account with read-only policy for the prototype.
+- Never commit real router credentials, tokens, private keys, or environment files.
+- The current browser dashboard is not connected to this agent yet.
+- Keep the prototype bound to localhost unless protected by a properly configured private VPN and firewall.
 
-## Run
+## Supported target versions
+The prototype is intended for RouterOS 6.49 and 7 using the RouterOS API. The current prototype uses plaintext API transport and is suitable only for a trusted private test network. Production connectivity must use a properly secured tunnel or validated TLS channel.
+
+## Run the local prototype
 1. Install Python 3.10+.
 2. Create a virtual environment and install `requirements.txt`.
-3. Copy `.env.example` to `.env` and set a strong token.
-4. Set the router host, a dedicated read-only username and password.
-5. Run: `uvicorn main:app --host 127.0.0.1 --port 8765`
+3. Copy `.env.example` to `.env` and configure a strong random agent token plus a dedicated read-only router account.
+4. Run: `uvicorn main:app --host 127.0.0.1 --port 8765`
 
-The service binds to localhost by default. Do not change that to `0.0.0.0` unless access is protected by a properly configured VPN/firewall and TLS reverse proxy.
-
-## Initial endpoints
-- `GET /health` — agent health (token required).
-- `GET /api/router/overview` — read-only identity, resource and interface overview (token required).
+## Current read-only endpoints
+- `GET /health` — agent health (Bearer token required).
+- `GET /api/router/overview` — read-only identity, resource and interface overview (Bearer token required).
 
 No endpoint in this prototype changes router configuration.
