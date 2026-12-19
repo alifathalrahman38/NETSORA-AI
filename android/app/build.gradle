@@ -1,12 +1,12 @@
 plugins { id 'com.android.application' }
 android {
     namespace 'com.netsora.ai'
-    compileSdk 35
+    compileSdk 36
     defaultConfig {
         applicationId 'com.netsora.ai'
         minSdk 23
-        targetSdk 28
-        versionCode 9
-        versionName '0.5.2'
+        targetSdk 36
+        versionCode 10
+        versionName '0.5.3'
     }
 }
