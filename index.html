@@ -45,7 +45,18 @@ h1{font-size:21px;color:#6bd8ff;margin:0}.muted,.hint,small{color:var(--muted)}.
 <div class="device"><span>موصلات SNMP وواجهات API حسب الشركة</span><b class="warn">تحتاج بناء واختبار</b></div>
 <div class="device"><span>Agent داخل شبكة المدرسة</span><b class="warn">لم يُثبت بعد</b></div>
 <div class="device"><span>إدارة مركزية عن بُعد لعدة مدارس</span><b class="warn">مرحلة لاحقة</b></div>
-<div class="device"><span>تطبيق Android APK</span><b class="warn">لم يُبنَ بعد</b></div></div>
+<div class="device"><span>تطبيق Android APK</span><b class="warn">لم يُبنَ بعد</b></div>
+<div class="device"><span>حماية لوحة السيرفر بتسجيل دخول إلزامي</span><b class="warn">متطلب أمني معتمد</b></div>
+<div class="device"><span>منع الوصول المباشر إلى IP السيرفر من الإنترنت</span><b class="warn">متطلب أمني معتمد</b></div></div>
+<h3 style="margin-top:20px">قفل السيرفر ولوحة الإدارة</h3>
+<div class="notice">لا يكفي إخفاء عنوان IP. سنمنع الوصول غير المصرح به على مستوى الشبكة والخادم والتطبيق معاً.</div>
+<ul class="hint">
+<li>أي شخص يفتح عنوان السيرفر أو لوحة NETSORA AI يُطلب منه اسم مستخدم وكلمة مرور قبل عرض أي بيانات.</li>
+<li>لا توجد حسابات افتراضية أو دخول مجهول؛ حسابات منفصلة لكل موظف مع صلاحيات مدير / مشرف / قراءة فقط.</li>
+<li>كلمات المرور تُخزّن كتجزئة قوية (Argon2id أو bcrypt) ولا تُحفظ كنص صريح. ويمكن إضافة تحقق بخطوتين.</li>
+<li>إدارة السيرفر عبر HTTPS فقط، مع جدار ناري يسمح بالوصول من VPN أو عناوين موثوقة فقط؛ لا نكشف SSH أو Winbox أو قواعد البيانات للعامة.</li>
+<li>تسجيل محاولات الدخول، وقفل مؤقت بعد محاولات فاشلة متكررة، وإنهاء الجلسات وإمكانية إلغائها.</li>
+</ul>
 <h3 style="margin-top:20px">مبدأ التصميم</h3><ol class="hint"><li>محرك اكتشاف محايد عن الشركة المصنعة (IP / ARP / DNS / ports / SNMP).</li><li>طبقة موصلات منفصلة: UniFi، DrayTek، MikroTik، Cisco، Fortinet وغيرها.</li><li>توحيد البيانات في نموذج واحد للأجهزة والتنبيهات والأداء.</li><li>Agent يتصل للخارج بقناة TLS/VPN؛ لا نكشف Winbox أو SSH أو لوحات الإدارة للإنترنت.</li><li>صلاحيات قراءة افتراضياً، وأي تغيير يحتاج عرض الخطة وموافقتك الصريحة.</li></ol><p class="hint">لا توجد رسوم أو خدمات مدفوعة مفعّلة. لا ترسل كلمات المرور أو رموز الدخول في المحادثة.</p></div></section>
 <footer class="bottom">NETSORA AI · Vendor-Neutral Network Operations · 2026</footer>
 </main>
