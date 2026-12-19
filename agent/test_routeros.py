@@ -48,6 +48,9 @@ class RouterOSProtocolTests(unittest.TestCase):
         self.assertNotIn("/ip/address/add", READ_ONLY_COMMANDS)
         self.assertIn("/ip/arp/print", READ_ONLY_COMMANDS)
         self.assertIn("/ip/dhcp-server/lease/print", READ_ONLY_COMMANDS)
+        self.assertIn("/ip/neighbor/print", READ_ONLY_COMMANDS)
+        self.assertIn("/interface/bridge/host/print", READ_ONLY_COMMANDS)
+        self.assertIn("/interface/bridge/port/print", READ_ONLY_COMMANDS)
 
 if __name__ == "__main__":
     unittest.main()
