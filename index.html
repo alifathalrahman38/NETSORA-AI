@@ -127,7 +127,7 @@ function renderAssets(){
    ['IP',r.host],['MAC',r.mac],['الشركة المصنعة',r.vendor],['الموديل',r.model],
    ['نوع الجهاز',r.type],['النظام/المنصة',r.platform],['الإصدار',r.version],
    ['الواجهة',r.interface],['Bridge',r.bridge],['منفذ السويتش',r.bridgePort],
-   ['VLAN',r.vlan],['درجة الثقة',r.confidence!==undefined?r.confidence:''],
+   ['VLAN',r.vlan],['PVID',r.bridgePvid],['درجة الثقة',r.confidence!==undefined?r.confidence:''],
    ['مصادر الاكتشاف',(r.sources||[]).join('، ')],['الأدلة',(r.evidence||[]).join('، ')],
    ['تعارض البيانات',(r.conflicts||[]).map(x=>x.field+': '+JSON.stringify(x.values||x)).join(' | ')]
   ].filter(x=>x[1]!==undefined&&x[1]!==null&&String(x[1])!=='').map(x=>x[0]+': '+x[1]);
