@@ -1,0 +1,170 @@
+"""Read-only RouterOS API client for RouterOS 6.49 and 7.
+
+Uses the native RouterOS API sentence protocol over API-SSL (TCP/8729).
+TLS certificate and hostname verification are enabled by default. No write
+commands are exposed by this module.
+"""
+from __future__ import annotations
+
+import socket
+import ssl
+from typing import Iterable
+
+DEFAULT_PORT = 8729
+READ_ONLY_COMMANDS = frozenset({
+    "/system/identity/print",
+    "/system/resource/print",
+    "/system/routerboard/print",
+    "/interface/print",
+    "/ip/address/print",
+    "/ip/route/print",
+    "/ip/service/print",
+})
+
+class RouterOSError(Exception):
+    """RouterOS API connection, protocol, or authentication error."""
+
+def encode_length(length: int) -> bytes:
+    if length < 0:
+        raise ValueError("Length cannot be negative")
+    if length < 0x80:
+        return bytes([length])
+    if length < 0x4000:
+        return bytes([(length >> 8) | 0x80, length & 0xff])
+    if length < 0x200000:
+        return bytes([(length >> 16) | 0xc0, (length >> 8) & 0xff, length & 0xff])
+    if length < 0x10000000:
+        return bytes([(length >> 24) | 0xe0, (length >> 16) & 0xff,
+                      (length >> 8) & 0xff, length & 0xff])
+    return b"\xf0" + length.to_bytes(4, "big")
+
+def decode_length(sock) -> int:
+    first = sock.recv(1)
+    if not first:
+        raise RouterOSError("Router closed the API connection.")
+    b = first[0]
+    if b < 0x80:
+        return b
+    if b < 0xc0:
+        rest = _recv_exact(sock, 1)
+        return ((b & 0x3f) << 8) + rest[0]
+    if b < 0xe0:
+        rest = _recv_exact(sock, 2)
+        return ((b & 0x1f) << 16) + int.from_bytes(rest, "big")
+    if b < 0xf0:
+        rest = _recv_exact(sock, 3)
+        return ((b & 0x0f) << 24) + int.from_bytes(rest, "big")
+    return int.from_bytes(_recv_exact(sock, 4), "big")
+
+def _recv_exact(sock, count: int) -> bytes:
+    chunks = bytearray()
+    while len(chunks) < count:
+        part = sock.recv(count - len(chunks))
+        if not part:
+            raise RouterOSError("Unexpected end of RouterOS API response.")
+        chunks.extend(part)
+    return bytes(chunks)
+
+def encode_sentence(words: Iterable[str]) -> bytes:
+    payload = bytearray()
+    for word in words:
+        raw = str(word).encode("utf-8")
+        payload.extend(encode_length(len(raw)))
+        payload.extend(raw)
+    payload.extend(b"\x00")
+    return bytes(payload)
+
+def read_sentence(sock) -> list[str]:
+    words = []
+    while True:
+        size = decode_length(sock)
+        if size == 0:
+            return words
+        words.append(_recv_exact(sock, size).decode("utf-8", errors="replace"))
+
+def parse_sentence(words: list[str]) -> dict:
+    result = {"type": words[0] if words else ""}
+    for word in words[1:]:
+        if word.startswith("= ") and "=" in word[2:]:
+            key, value = word[2:].split("=", 1)
+            result[key] = value
+        elif word.startswith("=."):
+            key, _, value = word[2:].partition("=")
+            result[key] = value
+    return result
+
+class RouterOSClient:
+    """Small read-only RouterOS API client. Use API-SSL and a trusted cert."""
+
+    def __init__(self, host: str, username: str, password: str, *,
+                 port: int = DEFAULT_PORT, timeout: float = 5.0,
+                 ssl_context: ssl.SSLContext | None = None):
+        if not host or not username or not password:
+            raise ValueError("Host, username and password are required.")
+        if not (1 <= int(port) <= 65535):
+            raise ValueError("Invalid TCP port.")
+        self.host, self.username, self.password = host, username, password
+        self.port, self.timeout = int(port), timeout
+        self.ssl_context = ssl_context or ssl.create_default_context()
+
+    def _read_reply(self, sock) -> list[dict]:
+        rows = []
+        while True:
+            sentence = read_sentence(sock)
+            if not sentence:
+                continue
+            item = parse_sentence(sentence)
+            kind = item.get("type")
+            if kind == "!re":
+                rows.append(item)
+            elif kind == "!trap":
+                raise RouterOSError(item.get("message", "RouterOS API command failed."))
+            elif kind == "!fatal":
+                raise RouterOSError(item.get("message", "RouterOS API fatal error."))
+            elif kind == "!done":
+                return rows
+
+    def connect(self):
+        raw = socket.create_connection((self.host, self.port), timeout=self.timeout)
+        try:
+            raw.settimeout(self.timeout)
+            sock = self.ssl_context.wrap_socket(raw, server_hostname=self.host)
+            sock.sendall(encode_sentence(["/login", f"=name={self.username}",
+                                          f"=password={self.password}"]))
+            self._read_reply(sock)
+            return sock
+        except Exception:
+            raw.close()
+            raise
+
+    def read(self, command: str) -> list[dict]:
+        if command not in READ_ONLY_COMMANDS:
+            raise ValueError("Only approved read-only RouterOS commands are permitted.")
+        sock = self.connect()
+        try:
+            sock.sendall(encode_sentence([command]))
+            return self._read_reply(sock)
+        finally:
+            sock.close()
+
+    def inventory(self) -> dict:
+        # Each request uses a fresh authenticated TLS connection. This keeps
+        # session handling simple and ensures no credentials are persisted.
+        result = {}
+        for key, command in (
+            ("identity", "/system/identity/print"),
+            ("resource", "/system/resource/print"),
+            ("routerboard", "/system/routerboard/print"),
+            ("interfaces", "/interface/print"),
+            ("addresses", "/ip/address/print"),
+            ("routes", "/ip/route/print"),
+            ("services", "/ip/service/print"),
+        ):
+            result[key] = self.read(command)
+        version = ""
+        if result["resource"]:
+            version = result["resource"][0].get("version", "")
+        result["routeros_family"] = "7" if version.startswith("7") else (
+            "6.49" if version.startswith("6.49") else "unknown")
+        result["read_only"] = True
+        return result
