@@ -174,7 +174,9 @@ public class MainActivity extends Activity {
                 } finally { completed.incrementAndGet(); latch.countDown(); }
             });
         }
-        try { latch.await(180, TimeUnit.SECONDS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        boolean scanFinished = false;
+        try { scanFinished = latch.await(180, TimeUnit.SECONDS); }
+        catch (InterruptedException e) { Thread.currentThread().interrupt(); }
         pool.shutdownNow();
         // Refresh ARP after probes: successful TCP connections may have populated the kernel cache.
         final Map<String, String> refreshedArp = readArpTable();
@@ -193,9 +195,12 @@ public class MainActivity extends Activity {
         try {
             result.put("devices", devices);
             result.put("scanned", completed.get());
+            result.put("scan_complete", scanFinished && completed.get() == total);
             result.put("cidr", longToIp(range[2]) + "/" + range[3]);
             result.put("engine", "Android native bounded IPv4 discovery");
-            result.put("note", "اكتشاف IP واسم المضيف ومؤشرات الخدمات؛ MAC/OUI والتعرف المؤكد على الموديل يتطلبان وصولاً محلياً إلى ARP أو SNMP أو API.");
+            result.put("note", scanFinished && completed.get() == total
+                    ? "اكتمل فحص جميع العناوين. قد لا يظهر MAC على بعض إصدارات Android بسبب قيود النظام؛ يلزم SNMP أو API للتعرف الدقيق على الموديل."
+                    : "انتهت مهلة الفحص قبل إكمال جميع العناوين. النتائج جزئية؛ أعد الفحص أو استخدم نطاقاً أصغر.");
         } catch (Exception ignored) {}
         final String payload = result.toString();
         mainHandler.post(() -> webView.evaluateJavascript("window.onNativeDiscoveryResult(" + JSONObject.quote(payload) + ")", null));
