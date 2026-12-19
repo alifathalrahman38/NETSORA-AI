@@ -148,6 +148,33 @@ section[id]{scroll-margin-top:90px}
 const KEY='netsora_assets_v2',AGENT='http://127.0.0.1:8765',SOURCE_KEY='netsora_inventory_sources_v1';let lastDiscovered=[];
 function readInventorySources(){try{return JSON.parse(localStorage.getItem(SOURCE_KEY)||'{}')}catch{return {}}}
 async function syncUnifiedInventory(source,rows){const sources=readInventorySources();sources[source]=rows.map(x=>({...x,ip:x.ip||x.host||x.address||'',mac:x.mac||x['mac-address']||''}));localStorage.setItem(SOURCE_KEY,JSON.stringify(sources));const merged=await agentRequest('/inventory/merge',{method:'POST',timeoutMs:20000,body:JSON.stringify({sources})});const assets=(merged.devices||[]).map(d=>({name:d.hostname||d.model||d.role||'جهاز مكتشف',host:d.ip||'',mac:d.mac||'',vendor:d.vendor||'غير معروف',type:d.role||'غير محدد',protocol:(d.sources||[]).join(' + '),site:'غير محدد',model:d.model||'',status:d.status||'تم رصده',confidence:d.confidence||0,evidence:d.evidence||[],source:(d.sources||[]).join(' + '),sources:d.sources||[],conflicts:d.conflicts||[],registryId:d.id,platform:d.platform||'',version:d.version||'',interface:d.interface||'',bridge:d.bridge||'',bridgePort:d.bridge_port||'',vlan:d.vlan_id??d.vlan??'',kind:'سجل موحد'})).filter(x=>x.host||x.mac);mergeAssets(assets);return merged;}
+function renderHomeInsights(){
+ const assets=getAssets(),map=document.getElementById('networkMap');if(!map)return;
+ const count=assets.length,online=assets.filter(x=>(x.pingStatus||'').startsWith('يرد')).length;
+ const groups=new Map();assets.forEach(a=>{const type=a.type||'نوع غير محدد';if(!groups.has(type))groups.set(type,[]);groups.get(type).push(a)});
+ document.getElementById('mapDeviceCount').textContent=count+' جهاز مرصود';
+ document.getElementById('monOnline').textContent=online;document.getElementById('monUnknown').textContent=Math.max(0,count-online);document.getElementById('monTotal').textContent=count;
+ map.innerHTML='';
+ if(!count)map.innerHTML='<div class="empty-state">لا توجد أجهزة بعد. ابدأ اكتشاف الشبكة لعرض أجهزتك هنا.</div>';
+ else{
+  [...assets].sort((a,b)=>String(a.type||'').localeCompare(String(b.type||''))).slice(0,24).forEach(a=>{
+   const item=document.createElement('div');item.className='map-device';
+   const icon=document.createElement('span');icon.className='map-device-icon';icon.textContent=/راوتر|Firewall/i.test(a.type||'')?'◈':/سويتش/i.test(a.type||'')?'▦':/كاميرا|NVR/i.test(a.type||'')?'◉':/بصمة|حضور/i.test(a.type||'')?'▣':/نقطة وصول|Wi-Fi/i.test(a.type||'')?'⌁':'⌘';
+   const main=document.createElement('span');main.className='map-device-main';const title=document.createElement('b');title.textContent=a.name||a.type||'جهاز شبكة';const sub=document.createElement('small');sub.textContent=[a.host||a.mac||'عنوان غير متاح',a.type||'نوع غير محدد'].join(' · ');main.append(title,sub);
+   const state=document.createElement('i');state.className='map-device-state '+((a.pingStatus||'').startsWith('يرد')?'up':a.pingStatus?'down':'');state.title=a.pingStatus||'لم يتم فحص الحالة';item.append(icon,main,state);map.append(item);
+  });
+  if(count>24){const more=document.createElement('div');more.className='empty-state';more.textContent='+'+(count-24)+' جهاز إضافي — افتح إدارة الأجهزة لعرض الكل.';map.append(more)}
+ }
+ const feed=document.getElementById('monitorFeed');feed.innerHTML='';
+ const recent=assets.filter(x=>x.pingStatus||x.lastSeen||x.pingCheckedAt).sort((a,b)=>String(b.pingCheckedAt||b.lastSeen||'').localeCompare(String(a.pingCheckedAt||a.lastSeen||''))).slice(0,6);
+ if(!recent.length)feed.innerHTML='<div class="empty-state">لم تُسجل قراءات مراقبة بعد. شغّل تحديث المراقبة بعد الاتصال بمحرك Agent.</div>';
+ else recent.forEach(a=>{const row=document.createElement('div');row.className='monitor-item';const left=document.createElement('div');const name=document.createElement('b');name.textContent=a.name||a.host||'جهاز';const when=document.createElement('small');when.textContent=a.pingCheckedAt?'آخر فحص: '+new Date(a.pingCheckedAt).toLocaleString('ar-SA'):a.lastSeen?'آخر رصد: '+new Date(a.lastSeen).toLocaleString('ar-SA'):'وقت القراءة غير متاح';left.append(name,when);const state=document.createElement('span');state.className='monitor-pill';state.textContent=a.pingStatus||'تم رصده — دون فحص Ping';row.append(left,state);feed.append(row)});
+ const types=[...groups.entries()].sort((a,b)=>b[1].length-a[1].length).slice(0,7),typeBox=document.getElementById('typeAnalytics');typeBox.innerHTML='';document.getElementById('analyticsTypeCount').textContent=groups.size+' نوع';
+ if(!types.length)typeBox.innerHTML='<div class="empty-state">تظهر التحليلات بعد تسجيل الأجهزة.</div>';
+ else types.forEach(([name,items])=>{const row=document.createElement('div');row.className='bar-row';const label=document.createElement('span');label.className='bar-label';label.textContent=name;const track=document.createElement('span');track.className='bar-track';const fill=document.createElement('span');fill.className='bar-fill';fill.style.display='block';fill.style.width=(items.length/count*100)+'%';track.append(fill);const value=document.createElement('b');value.className='bar-value';value.textContent=items.length;row.append(label,track,value);typeBox.append(row)});
+ const sources=new Set();assets.forEach(a=>(a.sources||[a.source||a.protocol||'إدخال يدوي']).forEach(x=>{if(x)sources.add(x)}));document.getElementById('analyticsSourceCount').textContent=sources.size+' مصدر';const sourceBox=document.getElementById('sourceAnalytics');sourceBox.innerHTML='';
+ if(!sources.size)sourceBox.innerHTML='<span class="hint">لا توجد مصادر مسجلة.</span>';else [...sources].slice(0,8).forEach(x=>{const chip=document.createElement('span');chip.className='source-chip';chip.textContent=x;sourceBox.append(chip)});
+}
 function getAssets(){try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch{return []}}
 function mergeAssets(records){
  const current=getAssets(),key=x=>{const mac=(x.mac||'').toLowerCase();return mac?'mac:'+mac:'ip:'+(x.host||'')};
@@ -183,7 +210,7 @@ function adapterAssets(payload,vendor,controllerHost){
  }
  return out;
 }
-function setAssets(a){localStorage.setItem(KEY,JSON.stringify(a));renderAssets()}
+function setAssets(a){localStorage.setItem(KEY,JSON.stringify(a));renderAssets();renderHomeInsights()}
 function showTab(id){['home','inventory','discovery','diagnostics','security'].forEach(x=>document.getElementById(x).classList.toggle('hidden',x!==id));document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===id))}
 document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
 document.getElementById('assetSearch').addEventListener('input',renderAssets);
@@ -216,6 +243,7 @@ function renderAssets(){
   actions.append(more,del);el.append(left,actions);box.append(el);
  });
 }
+document.getElementById('homeRefresh').addEventListener('click',()=>document.getElementById('refreshStatuses').click());
 document.getElementById('refreshStatuses').addEventListener('click',async()=>{
  const btn=document.getElementById('refreshStatuses'),log=document.getElementById('monitorLog'),assets=getAssets();
  const ips=[...new Set(assets.map(x=>x.host).filter(x=>/^\d{1,3}(?:\.\d{1,3}){3}$/.test(x||'')))].slice(0,100);
