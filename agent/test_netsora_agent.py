@@ -22,6 +22,17 @@ class DiscoveryTests(unittest.TestCase):
         self.assertLess(confidence, 1.0)
         self.assertIn("يلزم تأكيد", evidence)
 
+    def test_attendance_hostname_is_strong_hint(self):
+        label, confidence, evidence = classify([], "ZKTeco-FrontGate")
+        self.assertIn("حضور/بصمة محتمل", label)
+        self.assertGreaterEqual(confidence, 0.9)
+        self.assertIn("اسم الجهاز", evidence)
+
+    def test_camera_hostname_is_hint(self):
+        label, confidence, evidence = classify([], "school-nvr-01")
+        self.assertIn("كاميرا IP أو NVR محتمل", label)
+        self.assertLess(confidence, 1.0)
+
     def test_mikrotik_oui(self):
         self.assertEqual(vendor_from_mac("00:0c:42:aa:bb:cc"), "MikroTik")
 
