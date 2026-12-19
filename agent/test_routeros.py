@@ -74,5 +74,33 @@ class RouterOSProtocolTests(unittest.TestCase):
         self.assertIn("/interface/bridge/host/print", READ_ONLY_COMMANDS)
         self.assertIn("/interface/bridge/port/print", READ_ONLY_COMMANDS)
 
+
+    def test_bridge_hosts_create_mac_only_devices_without_arp_or_dhcp(self):
+        from routeros import merge_bridge_host_observations
+        devices = merge_bridge_host_observations([], [{
+            "mac-address": "AA-BB-CC-DD-EE-FF", "bridge": "br-school",
+            "on-interface": "ether7", "vid": "30", "flags": "D"
+        }])
+        self.assertEqual(len(devices), 1)
+        self.assertEqual(devices[0]["mac"], "aa:bb:cc:dd:ee:ff")
+        self.assertEqual(devices[0]["ip"], "")
+        self.assertEqual(devices[0]["bridge_port"], "ether7")
+        self.assertEqual(devices[0]["vlan_id"], "30")
+        self.assertIn("Bridge table", devices[0]["source"])
+
+    def test_bridge_hosts_enrich_existing_arp_device_without_duplicate(self):
+        from routeros import merge_bridge_host_observations
+        devices = merge_bridge_host_observations([{
+            "ip": "10.29.0.25", "mac": "aa:bb:cc:dd:ee:ff", "source": "ARP"
+        }], [{
+            "mac-address": "AA:BB:CC:DD:EE:FF", "bridge": "br-school",
+            "on-interface": "ether5", "vid": "20"
+        }])
+        self.assertEqual(len(devices), 1)
+        self.assertEqual(devices[0]["ip"], "10.29.0.25")
+        self.assertEqual(devices[0]["bridge_port"], "ether5")
+        self.assertEqual(devices[0]["vlan_id"], "20")
+        self.assertIn("Bridge table", devices[0]["source"])
+
 if __name__ == "__main__":
     unittest.main()
