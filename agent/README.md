@@ -57,3 +57,20 @@ curl -X POST http://127.0.0.1:8765/routeros/inventory \\
 ```
 
 Do not put real credentials in shell history, screenshots, tickets, or source control. Prefer a local secure prompt or the future dashboard credential dialog.
+
+
+## UniFi Network API adapter (read-only)
+
+`unifi.py` supports inventory reads from UniFi OS consoles such as UDM and UDM Pro. The local Agent exposes `POST /unifi/inventory` with `host` (private IPv4 literal), `username`, `password`, and optional `site` (default: `default`). It uses HTTPS with normal certificate and hostname verification; self-signed/untrusted certificates are rejected rather than silently bypassed. The adapter reads device, client, and health statistics only. It has no configuration-write methods. Credentials and session cookies remain in memory for the request and are not persisted. Use a dedicated UniFi account with read-only permissions where supported.
+
+## SNMPv3 adapter (read-only authPriv)
+
+`snmpv3.py` adds SNMPv3 inventory reads using PySNMP 7. Install the optional dependency from the agent directory:
+
+```bash
+python -m pip install -r requirements-snmpv3.txt
+```
+
+The local Agent exposes `POST /snmpv3/inventory` with `host` (private IPv4 literal), `username`, `auth_key`, and `priv_key`; optional `auth_protocol` (SHA, SHA256, MD5), `priv_protocol` (AES or DES), and `port` (161) are supported. SNMPv3 authPriv is required. The adapter reads system identity and interface-table OIDs only, with a bounded interface walk; it never sends SNMP SET. Credentials are request-scoped and are not persisted. Configure SNMPv3 on each managed device with a dedicated least-privilege user and restrict SNMP access to the Agent host. UDP/161 must be reachable on the trusted management network.
+
+These adapters are implemented in the local Agent API, but the public dashboard does not yet provide their credential forms. Test from the computer running the Agent, on the same trusted LAN. Do not paste live credentials into GitHub, chat, shell history, or source files. A successful unit test validates local input handling, not authentication against a physical UDM or switch.
