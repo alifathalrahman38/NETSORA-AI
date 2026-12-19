@@ -5,9 +5,9 @@ This is the local-network bridge for the vendor-neutral NETSORA AI dashboard.
 ## What the current discovery MVP does
 - Runs on a computer inside the school network.
 - Exposes a loopback-only API at `127.0.0.1:8765`.
-- Scans one private IPv4 subnet no larger than `/24`.
+- Scans one private IPv4 subnet no larger than `/21` (up to 2,046 usable addresses).
 - Uses ICMP ping, the operating system ARP cache, reverse DNS, and conservative TCP service probes.
-- Returns IP, hostname, MAC when available, open ports, and a tentative device category.
+- Returns IP, hostname, MAC when available, open ports, and a tentative device category. Port 4370 is flagged as a *possible* attendance/fingerprint terminal signature, not a confirmed identification.
 
 ## Important limitations
 - Discovery is vendor-neutral, but this MVP is **not yet full vendor identification or device management**.
@@ -25,7 +25,7 @@ python netsora_agent.py
 
 Then, on the **same computer**, open the NETSORA AI GitHub Pages dashboard and choose **اكتشاف الشبكة**. Check the Agent, enter a private subnet you are authorized to scan, such as `192.168.10.0/24`, and start discovery. Results include IP, MAC (when present in the local ARP cache), tentative vendor/type, confidence, evidence, and open ports. Use **إضافة الأجهزة المكتشفة إلى الأصول** to save the current results in that browser's local inventory.
 
-On Windows, allow the local Python process through the local firewall if prompted. The scan is intentionally capped at /24 to prevent unexpectedly scanning a large network.
+On Windows, allow the local Python process through the local firewall if prompted. The scan is intentionally capped at /21 (2,046 usable addresses). Use only a subnet you are authorized to administer; larger networks are rejected to avoid unexpectedly broad scans.
 
 ## Adapter architecture
 Every manufacturer integration must normalize into one common inventory model:
