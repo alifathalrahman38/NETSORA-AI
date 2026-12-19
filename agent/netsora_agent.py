@@ -5,6 +5,8 @@ Python 3.10+, standard library only. Binds to loopback; scans at most one /21.
 from __future__ import annotations
 import concurrent.futures, ipaddress, json, platform, re, socket, subprocess, time
 from routeros import RouterOSClient, validate_router_host, validate_router_port
+from unifi import UniFiClient, validate_controller_host
+from snmpv3 import SNMPv3Client, validate_snmp_target
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 VERSION = "0.4.0"
@@ -145,7 +147,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(200, {"name": "NETSORA Local Agent", "version": VERSION, "status": "ready"})
         if self.path == "/capabilities":
             return self.send_json(200, {"discovery": ["icmp", "arp", "reverse_dns", "tcp_fingerprint"],
-                "snmp": {"available": False, "status": "planned", "note": "SNMPv3 read-only adapter is not implemented yet."},
+                "snmp": {"available": True, "status": "optional_dependency", "version": "v3", "security": "authPriv", "mode": "read_only", "note": "Requires optional pysnmp>=7,<8; UDP/161; private IPv4 target only."},
+                "unifi_api": {"available": True, "platforms": ["UniFi OS", "UDM", "UDM Pro"], "transport": "verified HTTPS", "mode": "read_only", "credential_storage": "none"},
                 "routeros_api_ssl": {"available": True, "versions": ["6.49", "7"], "mode": "read_only", "transport": "TLS/API-SSL", "credential_storage": "none"},
                 "remote_access": False, "device_management": False})
         self.send_json(404, {"error": "Not found"})
@@ -153,11 +156,11 @@ class Handler(BaseHTTPRequestHandler):
         origin = self.headers.get("Origin", "")
         if origin and origin not in ALLOWED_ORIGINS:
             return self.send_json(403, {"error": "Origin not allowed"})
-        if self.path not in ("/discover", "/routeros/inventory"):
+        if self.path not in ("/discover", "/routeros/inventory", "/unifi/inventory", "/snmpv3/inventory"):
             return self.send_json(404, {"error": "Not found"})
         try:
             size = int(self.headers.get("Content-Length", "0"))
-            if size > 4096: return self.send_json(413, {"error": "Request too large"})
+            if size > 8192: return self.send_json(413, {"error": "Request too large"})
             data = json.loads(self.rfile.read(size) or b"{}")
             if self.path == "/routeros/inventory":
                 host = validate_router_host(str(data.get("host", "")))
@@ -169,6 +172,27 @@ class Handler(BaseHTTPRequestHandler):
                 inventory = RouterOSClient(host, username, password, port=port, timeout=5.0).inventory()
                 return self.send_json(200, {"router": inventory, "host": host,
                     "transport": "API-SSL", "read_only": True, "credential_storage": "none"})
+            if self.path == "/unifi/inventory":
+                host = validate_controller_host(str(data.get("host", "")))
+                username, password = str(data.get("username", "")), str(data.get("password", ""))
+                site = str(data.get("site", "default"))
+                if not username or not password:
+                    return self.send_json(400, {"error": "UniFi username and password are required."})
+                inventory = UniFiClient(host, username, password, site=site, timeout=8.0).inventory()
+                return self.send_json(200, {"inventory": inventory, "read_only": True,
+                    "transport": "verified HTTPS", "credential_storage": "none"})
+            if self.path == "/snmpv3/inventory":
+                host = validate_snmp_target(str(data.get("host", "")), data.get("port", 161))
+                username = str(data.get("username", ""))
+                auth_key, priv_key = str(data.get("auth_key", "")), str(data.get("priv_key", ""))
+                if not username or not auth_key or not priv_key:
+                    return self.send_json(400, {"error": "SNMPv3 username, auth_key and priv_key are required."})
+                inventory = SNMPv3Client(host, username, auth_key, priv_key,
+                    auth_protocol=str(data.get("auth_protocol", "SHA")),
+                    priv_protocol=str(data.get("priv_protocol", "AES")),
+                    port=data.get("port", 161)).inventory()
+                return self.send_json(200, {"inventory": inventory, "read_only": True,
+                    "transport": "SNMPv3 authPriv", "credential_storage": "none"})
             if data.get("profile") == "snmp":
                 return self.send_json(501, {"error": "SNMPv3 adapter is not available yet. Choose basic discovery; no SNMP credentials were used."})
             results = discover(str(data.get("cidr", "")))
