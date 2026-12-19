@@ -1,5 +1,5 @@
 import unittest
-from routeros import encode_length, encode_sentence, parse_sentence, READ_ONLY_COMMANDS, validate_router_host, validate_router_port
+from routeros import encode_length, encode_sentence, parse_sentence, READ_ONLY_COMMANDS, validate_router_host, validate_router_port, enrich_bridge_port_details
 
 class RouterOSProtocolTests(unittest.TestCase):
     def test_private_lan_host_is_accepted(self):
@@ -40,6 +40,19 @@ class RouterOSProtocolTests(unittest.TestCase):
         self.assertEqual(row["type"], "!re")
         self.assertEqual(row["name"], "School-Core")
         self.assertEqual(row["version"], "6.49.17")
+
+    def test_bridge_port_facts_are_added_to_learned_devices(self):
+        devices = [{"ip": "10.29.0.25", "bridge_port": "ether5"}]
+        ports = [{
+            "interface": "ether5", "bridge": "br-school", "pvid": "20",
+            "hw": "yes", "edge": "yes", "disabled": "false", "role": "designated-port"
+        }]
+        enriched = enrich_bridge_port_details(devices, ports)
+        self.assertEqual(enriched[0]["bridge_port_bridge"], "br-school")
+        self.assertEqual(enriched[0]["bridge_port_pvid"], "20")
+        self.assertEqual(enriched[0]["bridge_port_hw"], "yes")
+        self.assertEqual(enriched[0]["bridge_port_edge"], "yes")
+        self.assertEqual(enriched[0]["bridge_port_role"], "designated-port")
 
     def test_allowlist_contains_only_print_commands(self):
         self.assertTrue(READ_ONLY_COMMANDS)
