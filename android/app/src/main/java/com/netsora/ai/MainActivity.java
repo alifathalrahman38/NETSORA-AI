@@ -199,7 +199,17 @@ public class MainActivity extends Activity {
                 String ip = device.optString("ip", "");
                 String mac = refreshedArp.get(ip);
                 if (mac != null && !mac.isEmpty()) {
-                    try { device.put("mac", mac); } catch (org.json.JSONException ignored) {}
+                    try {
+                        device.put("mac", mac);
+                        String vendor = vendorFromMac(mac);
+                        device.put("vendor", vendor);
+                        if (!"غير معروف من MAC".equals(vendor)) {
+                            JSONArray evidence = device.optJSONArray("evidence");
+                            if (evidence == null) evidence = new JSONArray();
+                            evidence.put("مطابقة بادئة MAC (OUI): " + vendor);
+                            device.put("evidence", evidence);
+                        }
+                    } catch (org.json.JSONException ignored) {}
                 }
             }
         }
@@ -232,6 +242,32 @@ public class MainActivity extends Activity {
             }
         } catch (Exception ignored) {}
         return entries;
+    }
+
+    // Conservative OUI hints: these identify a registered MAC prefix, not the exact device model.
+    private String vendorFromMac(String mac) {
+        if (mac == null || mac.length() < 8) return "غير معروف من MAC";
+        String prefix = mac.substring(0, 8).toUpperCase().replace('-', ':');
+        switch (prefix) {
+            case "00:0C:42": case "2C:C8:1B": case "4C:5E:0C":
+                return "MikroTik";
+            case "18:E8:29": case "24:5A:4C": case "FC:EC:DA":
+                return "Ubiquiti";
+            case "F4:F2:6D": case "50:C7:BF": case "C0:06:C3":
+                return "TP-Link";
+            case "00:1B:11": case "48:46:FB": case "AC:CF:85":
+                return "Huawei";
+            case "00:18:AE": case "C0:56:E3":
+                return "Hikvision";
+            case "A4:14:37": case "3C:EF:8C":
+                return "Dahua";
+            case "00:1A:A0": case "3C:D9:2B":
+                return "HP";
+            case "00:1E:49": case "3C:2C:30":
+                return "Dell";
+            default:
+                return "غير معروف من MAC";
+        }
     }
 
     private String reverseName(String ip) {
