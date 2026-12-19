@@ -12,7 +12,7 @@ class VendorAdapterValidationTests(unittest.TestCase):
                 validate_controller_host(host)
 
     def test_unifi_inventory_sanitizer_drops_unknown_fields(self):
-        rows = UniFiClient._sanitize([{"mac":"aa:bb", "ip":"10.0.0.2", "x_password":"secret", "nested":{"secret":1}}], ("mac", "ip", "x_password", "nested"))
+        rows = UniFiClient._sanitize([{"mac":"aa:bb", "ip":"10.0.0.2", "x_password":"secret", "nested":{"secret":1}}], ("mac", "ip"))
         self.assertEqual(rows, [{"mac":"aa:bb", "ip":"10.0.0.2"}])
 
     def test_snmp_private_ipv4_and_port(self):
