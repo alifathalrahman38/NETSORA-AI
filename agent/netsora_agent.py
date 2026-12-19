@@ -146,6 +146,27 @@ def discover(cidr: str) -> list[dict]:
             item["evidence"].append("مطابقة بادئة MAC (OUI)")
     return results
 
+def unifi_observations(inventory: dict) -> dict[str, list[dict]]:
+    """Translate UniFi infrastructure and active clients to registry observations."""
+    devices = [{
+        "ip": row.get("ip", ""), "mac": row.get("mac", ""),
+        "hostname": row.get("name", ""), "vendor": "Ubiquiti",
+        "model": row.get("model", ""), "platform": "UniFi",
+        "version": row.get("version", ""), "type": row.get("type", "UniFi network device"),
+        "status": row.get("state", ""), "confidence": 1.0,
+        "evidence": ["UniFi Network API inventory"]
+    } for row in inventory.get("devices", []) if isinstance(row, dict)]
+    clients = [{
+        "ip": row.get("ip", ""), "mac": row.get("mac", ""),
+        "hostname": row.get("hostname") or row.get("name", ""),
+        "vendor": "", "model": "", "platform": "UniFi client",
+        "type": "عميل سلكي" if row.get("is_wired") else "عميل Wi-Fi",
+        "status": "متصل", "confidence": 0.95,
+        "evidence": ["UniFi client session"]
+    } for row in inventory.get("clients", []) if isinstance(row, dict)]
+    return {"unifi_devices": devices, "unifi_clients": clients}
+
+
 def capabilities_payload() -> dict:
     """Advertise only capabilities that are implemented in this local Agent."""
     return {
@@ -263,26 +284,10 @@ class Handler(BaseHTTPRequestHandler):
                 inventory = UniFiClient(host, username, password, site=site, timeout=8.0).inventory()
                 # Convert UniFi infrastructure and client observations into the
                 # same source-aware registry used by RouterOS, SNMPv3 and LAN scans.
-                unifi_devices = [{
-                    "ip": row.get("ip", ""), "mac": row.get("mac", ""),
-                    "hostname": row.get("name", ""), "vendor": "Ubiquiti",
-                    "model": row.get("model", ""), "platform": "UniFi",
-                    "version": row.get("version", ""), "type": row.get("type", "UniFi network device"),
-                    "status": row.get("state", ""), "confidence": 1.0,
-                    "evidence": ["UniFi Network API inventory"]
-                } for row in inventory.get("devices", [])]
-                unifi_clients = [{
-                    "ip": row.get("ip", ""), "mac": row.get("mac", ""),
-                    "hostname": row.get("hostname") or row.get("name", ""),
-                    "vendor": "", "model": "", "platform": "UniFi client",
-                    "type": "عميل سلكي" if row.get("is_wired") else "عميل Wi-Fi",
-                    "status": "متصل", "confidence": 0.95,
-                    "evidence": ["UniFi client session"]
-                } for row in inventory.get("clients", [])]
-                canonical = merge_observations({
-                    "unifi_devices": unifi_devices,
-                    "unifi_clients": unifi_clients
-                })
+                observations = unifi_observations(inventory)
+                unifi_devices = observations["unifi_devices"]
+                unifi_clients = observations["unifi_clients"]
+                canonical = merge_observations(observations)
                 return self.send_json(200, {"inventory": inventory,
                     "devices": unifi_devices, "clients": unifi_clients,
                     "canonical_devices": canonical, "device_count": len(canonical),
