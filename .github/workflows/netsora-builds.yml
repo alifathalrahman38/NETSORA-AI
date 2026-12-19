@@ -51,7 +51,7 @@ jobs:
       - name: Include launch and safety guide
         shell: pwsh
         run: |
-          Copy-Item agent/start_windows.bat dist/NETSORA-Agent/
+          Copy-Item agent/start_packaged_windows.bat dist/NETSORA-Agent/start_windows.bat
           Copy-Item agent/check_agent_windows.bat dist/NETSORA-Agent/
           Copy-Item docs/WINDOWS_AGENT_SETUP.md dist/NETSORA-Agent/README-WINDOWS.md
       - name: Upload Windows Agent
