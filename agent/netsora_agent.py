@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """NETSORA AI local discovery agent — safe, vendor-neutral LAN inventory MVP.
-Python 3.10+, standard library only. Binds to loopback; scans at most one /24.
+Python 3.10+, standard library only. Binds to loopback; scans at most one /21.
 """
 from __future__ import annotations
 import concurrent.futures, ipaddress, json, platform, re, socket, subprocess, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 ALLOWED_ORIGINS = {"https://alifathalrahman38.github.io", "http://localhost:8000", "http://127.0.0.1:8000"}
-PORTS = (21, 22, 23, 53, 80, 81, 443, 445, 554, 515, 631, 3389, 5000, 5001, 8000, 8080, 8443, 8291, 8728, 8729, 9100, 37777, 34567)
+PORTS = (21, 22, 23, 53, 80, 81, 443, 445, 554, 515, 631, 3389, 4370, 5000, 5001, 8000, 8080, 8443, 8291, 8728, 8729, 9100, 37777, 34567)
 
 def ping(ip: str) -> bool:
     system = platform.system().lower()
@@ -47,6 +47,8 @@ def vendor_from_mac(mac: str) -> str:
 
 def classify(opened: list[int], hostname: str) -> tuple[str, float, str]:
     h = hostname.lower()
+    if 4370 in opened:
+        return "جهاز حضور/بصمة محتمل", 0.82, "المنفذ 4370 شائع في بعض أجهزة الحضور؛ يلزم تأكيد الشركة/الموديل"
     if 8291 in opened or 8728 in opened or 8729 in opened:
         return "راوتر MikroTik محتمل", 0.96, "منافذ إدارة MikroTik"
     if 554 in opened or 37777 in opened or 34567 in opened:
@@ -85,16 +87,18 @@ def probe(ip: str) -> dict:
             "type": "بانتظار مطابقة البصمة", "vendor": "غير معروف",
             "confidence": 0.0, "evidence": []}
 
-def discover(cidr: str) -> list[dict]:
+def validate_network(cidr: str):
     network = ipaddress.ip_network(cidr, strict=False)
     if not network.is_private or network.version != 4:
         raise ValueError("يسمح فقط بنطاق IPv4 خاص داخل الشبكة المحلية.")
-    if network.prefixlen < 24:
-        raise ValueError("للحماية، الحد الأقصى للفحص هو شبكة /24 واحدة.")
+    if network.prefixlen < 21:
+        raise ValueError("للحماية، الحد الأقصى للفحص هو شبكة /21 واحدة (2046 عنواناً).")
+    return network
+
+def discover(cidr: str) -> list[dict]:
+    network = validate_network(cidr)
     hosts = [str(x) for x in network.hosts()]
-    if len(hosts) > 254:
-        raise ValueError("نطاق الفحص أكبر من الحد المسموح.")
-    with concurrent.futures.ThreadPoolExecutor(max_workers=48) as pool:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=min(128, len(hosts))) as pool:
         alive = [ip for ip, ok in zip(hosts, pool.map(ping, hosts)) if ok]
     # ARP cache may contain hosts that do not answer ICMP.
     macs = arp_table()
