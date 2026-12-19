@@ -1,0 +1,27 @@
+import unittest
+from routeros import encode_length, encode_sentence, parse_sentence, READ_ONLY_COMMANDS
+
+class RouterOSProtocolTests(unittest.TestCase):
+    def test_length_encoding_boundaries(self):
+        self.assertEqual(encode_length(127), b"\x7f")
+        self.assertEqual(encode_length(128), b"\x80\x80")
+        self.assertEqual(encode_length(16384), b"\xc0\x40\x00")
+
+    def test_sentence_ends_with_zero_length(self):
+        encoded = encode_sentence(["/system/identity/print"])
+        self.assertTrue(encoded.endswith(b"\x00"))
+
+    def test_parse_reply_attributes(self):
+        row = parse_sentence(["!re", "=name=School-Core", "=version=6.49.17"])
+        self.assertEqual(row["type"], "!re")
+        self.assertEqual(row["name"], "School-Core")
+        self.assertEqual(row["version"], "6.49.17")
+
+    def test_allowlist_contains_only_print_commands(self):
+        self.assertTrue(READ_ONLY_COMMANDS)
+        self.assertTrue(all(command.endswith("/print") for command in READ_ONLY_COMMANDS))
+        self.assertNotIn("/system/reboot", READ_ONLY_COMMANDS)
+        self.assertNotIn("/ip/address/add", READ_ONLY_COMMANDS)
+
+if __name__ == "__main__":
+    unittest.main()
