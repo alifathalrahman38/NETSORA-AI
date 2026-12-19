@@ -80,15 +80,35 @@ class MainActivity : Activity() {
                             val address = longToIp(base + offset)
                             try {
                                 val inet = InetAddress.getByName(address)
-                                if (inet.isReachable(350)) {
+                                val ports = JSONArray()
+                                val evidence = JSONArray()
+                                var reachable = inet.isReachable(250)
+                                if (reachable) evidence.put("ICMP")
+                                val commonPorts = intArrayOf(80, 443, 22, 53, 554, 9100, 8291, 8728, 8729, 8080)
+                                for (port in commonPorts) {
+                                    try {
+                                        java.net.Socket().use { socket ->
+                                            socket.connect(java.net.InetSocketAddress(address, port), 120)
+                                            ports.put(port)
+                                            reachable = true
+                                        }
+                                    } catch (_: Exception) { }
+                                }
+                                if (reachable) {
+                                    val gateway = address == gatewayIp()
+                                    val camera = (0 until ports.length()).any { ports.optInt(it) == 554 }
+                                    val printer = (0 until ports.length()).any { ports.optInt(it) == 9100 }
+                                    val router = (0 until ports.length()).any { ports.optInt(it) in intArrayOf(8291, 8728, 8729) }
+                                    val kind = when { gateway || router -> "راوتر / بوابة"; camera -> "كاميرا / NVR محتمل"; printer -> "طابعة محتملة"; else -> "جهاز شبكة" }
                                     JSONObject().put("ip", address)
                                         .put("hostname", address)
                                         .put("mac", readMac(address))
                                         .put("vendor", "غير معروف")
-                                        .put("type", if (address == gatewayIp()) "راوتر / بوابة" else "جهاز شبكة")
+                                        .put("type", kind)
                                         .put("reachable", true)
-                                        .put("confidence", 0.35)
-                                        .put("evidence", JSONArray().put("ICMP/Reachability"))
+                                        .put("open_ports", ports)
+                                        .put("confidence", if (gateway || router || camera || printer) 0.75 else 0.45)
+                                        .put("evidence", evidence.put("TCP ports"))
                                 } else null
                             } catch (_: Exception) { null }
                         }
