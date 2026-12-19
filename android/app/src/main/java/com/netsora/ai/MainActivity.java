@@ -219,7 +219,7 @@ public class MainActivity extends Activity {
                             synchronized (devices) { devices.put(d); }
                         } catch (org.json.JSONException ignored) {}
                     }
-                } finally { completed.incrementAndGet(); latch.countDown(); }
+                } finally { int done = completed.incrementAndGet(); if (done % 25 == 0 || done == total) deliverProgress(done, total, cidr); latch.countDown(); }
             });
         }
         boolean scanFinished = false;
@@ -380,6 +380,14 @@ public class MainActivity extends Activity {
         return false;
     }
     private boolean has(JSONArray a, int v) { for(int i=0;i<a.length();i++) if(a.optInt(i)==v) return true; return false; }
+
+    private void deliverProgress(int completed, int total, String cidr) {
+        final int done = completed;
+        final int count = total;
+        final String range = cidr;
+        mainHandler.post(() -> webView.evaluateJavascript(
+                "if(window.onNativeDiscoveryProgress)window.onNativeDiscoveryProgress(" + done + "," + count + "," + JSONObject.quote(range) + ")", null));
+    }
 
     private void deliverError(String message) {
         JSONObject o = new JSONObject();
