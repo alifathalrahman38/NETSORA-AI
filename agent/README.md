@@ -89,3 +89,8 @@ These adapters are implemented in the local Agent API, but the public dashboard 
 The GitHub Pages dashboard now includes local credential forms for RouterOS, UniFi OS (UDM/UDM Pro), and SNMPv3. They send requests directly to the loopback Agent at `127.0.0.1:8765`; passwords and SNMP keys are cleared from the form after each attempt and are not written to localStorage. The Agent returns a restricted UniFi field set rather than forwarding arbitrary controller response fields. The browser and Agent must run on the same computer for this local mode. The dashboard does not provide remote multi-site access; that requires the separately designed authenticated outbound relay.
 
 The CI workflow installs the optional PySNMP dependency and checks that the required PySNMP 7 API symbols are available before running unit tests. A passing CI run still does not prove compatibility with a particular UDM firmware or switch model; controlled hardware testing is required.
+
+
+## Local Agent request-origin hardening
+
+The Agent now checks the HTTP `Host` header and accepts only `localhost` or `127.0.0.1` on its local port. This is an additional DNS-rebinding defense; CORS origin checks remain in place. The service continues to bind only to loopback. This does **not** enable remote access. A future remote connector must use an authenticated encrypted private tunnel and a separate explicit pairing flow; never change the bind address to `0.0.0.0` as a workaround.
