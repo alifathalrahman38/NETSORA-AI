@@ -1,6 +1,6 @@
 import unittest
 import ipaddress
-from netsora_agent import validate_network, validate_monitor_targets, classify, vendor_from_mac, validate_agent_host, capabilities_payload
+from netsora_agent import validate_network, validate_monitor_targets, classify, vendor_from_mac, validate_agent_host, validate_agent_origin, capabilities_payload
 
 class DiscoveryTests(unittest.TestCase):
     def test_agent_host_header_is_loopback_only(self):
@@ -8,6 +8,13 @@ class DiscoveryTests(unittest.TestCase):
         self.assertTrue(validate_agent_host("127.0.0.1:8765"))
         self.assertFalse(validate_agent_host("netsora.example.com"))
         self.assertFalse(validate_agent_host("10.29.0.5:8765"))
+
+    def test_agent_accepts_only_trusted_ui_origins(self):
+        self.assertTrue(validate_agent_origin("https://alifathalrahman38.github.io"))
+        self.assertTrue(validate_agent_origin("http://localhost:8000"))
+        self.assertFalse(validate_agent_origin(""))
+        self.assertFalse(validate_agent_origin("https://attacker.example"))
+        self.assertFalse(validate_agent_origin("null"))
 
     def test_capabilities_do_not_claim_remote_access_is_ready(self):
         caps = capabilities_payload()
