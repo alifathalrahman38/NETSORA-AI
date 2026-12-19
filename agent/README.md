@@ -1,48 +1,37 @@
-# NETSORA AI — Local Network Agent
+# NETSORA AI — Local Discovery Agent (MVP)
 
-This directory contains the read-only MikroTik integration prototype (v0.2.0). It is designed for RouterOS 6.49 and 7 through the RouterOS API.
+This is the local-network bridge for the vendor-neutral NETSORA AI dashboard.
 
-## Current status
+## What the current discovery MVP does
+- Runs on a computer inside the school network.
+- Exposes a loopback-only API at `127.0.0.1:8765`.
+- Scans one private IPv4 subnet no larger than `/24`.
+- Uses ICMP ping, the operating system ARP cache, reverse DNS, and conservative TCP service probes.
+- Returns IP, hostname, MAC when available, open ports, and a tentative device category.
 
-- The agent can read router identity, RouterOS resource information, routerboard details, interface state/counters, IP addresses, default routes, ARP entry count, and DHCP lease count.
-- The devices endpoint combines entries already visible in the router's ARP and DHCP tables. It is not an active subnet sweep and may not list sleeping or silent clients.
-- It provides basic explainable diagnostics for high CPU, low memory, down interfaces, and missing active default routes.
-- All current endpoints are read-only. No configuration changes, reboot, firewall edits, or traffic shaping commands are exposed.
-- The agent is **not** a cloud connector. It has not been tested against the real school router and the public dashboard is not connected to it.
-- Remote access is not implemented. Follow [Cloud Remote Access Architecture](../docs/cloud-remote-access.md) before designing any Internet-facing connectivity.
+## Important limitations
+- Discovery is vendor-neutral, but this MVP is **not yet full vendor identification or device management**.
+- Port signatures are clues only; they cannot reliably identify UDM, DrayTek, Cisco, Fortinet, MikroTik, or every server model.
+- Accurate vendor/model identification and live telemetry require adapters using SNMPv3 where supported and authenticated manufacturer APIs (UniFi Network API, DrayTek management interfaces, RouterOS API, Cisco APIs/SNMP, FortiOS API, Omada, and others).
+- No passwords are stored or accepted by this discovery MVP. It does not change device configurations.
+- Remote multi-school access is not implemented. Do not expose this agent or router management ports to the public internet.
 
-## Security — important
+## Run locally
+Python 3.10+ is required. No third-party packages are needed.
 
-- Never expose RouterOS API (8728/8729), WinBox, SSH, WebFig, or this agent directly to the public Internet.
-- Keep the agent bound to `127.0.0.1` for local development, or place it behind a correctly configured private VPN and firewall.
-- Use a dedicated RouterOS account with only the minimum read permissions required.
-- Use a long random `NETSORA_AGENT_TOKEN`; never commit real credentials, tokens, private keys, or `.env` files.
-- The current RouterOS API connection uses plaintext transport (`use_ssl=False`). It is suitable only for a trusted private test network. Do not use it across an untrusted network.
-- The browser dashboard does not send credentials to this agent.
+```bash
+python netsora_agent.py
+```
 
-## Run the local prototype
+Then open the NETSORA AI GitHub Pages dashboard and choose **اكتشاف الشبكة**. Enter a private subnet you are authorized to scan, such as `192.168.10.0/24`.
 
-1. Install Python 3.10+.
-2. Install dependencies: `pip install -r requirements.txt`.
-3. Copy `.env.example` to `.env` and configure a strong random agent token plus a dedicated read-only router account.
-4. Run: `uvicorn main:app --host 127.0.0.1 --port 8765`.
+On Windows, allow the local Python process through the local firewall if prompted. The scan is intentionally capped at /24 to prevent unexpectedly scanning a large network.
 
-## API endpoints
+## Adapter architecture
+Every manufacturer integration must normalize into one common inventory model:
+- identity: IP, MAC, hostname, vendor, model, serial (when permitted)
+- role: router/firewall, switch, server, access point, camera/NVR, printer, endpoint, UPS, attendance device
+- health: uptime, CPU, memory, temperature, interfaces, link state, traffic
+- events: link changes, resource thresholds, reachability, service health
 
-All endpoints require `Authorization: Bearer <NETSORA_AGENT_TOKEN>`.
-
-| Method | Endpoint | Purpose |
-|---|---|---|
-| GET | `/health` | Agent health and version |
-| GET | `/api/router/overview` | Identity, resources, board and interface summary |
-| GET | `/api/router/interfaces` | Interface state and byte/packet counters |
-| GET | `/api/router/devices` | Devices visible in ARP and DHCP tables |
-| GET | `/api/router/diagnostics` | Basic read-only findings and counts |
-
-Interactive API documentation is available at `/docs` while the agent is running locally.
-
-## Diagnostic limitations
-
-The diagnostics endpoint analyzes values reported by the router. It does not actively test Internet reachability, run ping/traceroute, validate DNS resolution, measure WAN throughput, inspect switch topology, or prove that an interface is faulty. A finding is an indicator for an administrator to investigate, not an automatic repair.
-
-See [the API contract](../docs/agent-api.md) and [the free-tier deployment plan](../docs/free-tier-deployment.md) for the next implementation stages.
+Read-only access is the default. Any write operation must show the proposed change and require explicit operator approval.
