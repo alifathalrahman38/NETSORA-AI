@@ -88,6 +88,12 @@ class UniFiClient:
             raise UniFiError("Unexpected UniFi inventory format.")
         return [item for item in data if isinstance(item, dict)]
 
+    @staticmethod
+    def _sanitize(rows: list[dict], allowed: tuple[str, ...]) -> list[dict]:
+        return [{key: row[key] for key in allowed if key in row
+                 and isinstance(row[key], (str, int, float, bool, type(None)))}
+                for row in rows]
+
     def inventory(self) -> dict:
         if not self._authenticated:
             self.login()
@@ -99,9 +105,9 @@ class UniFiClient:
             "controller": self.host,
             "platform": "UniFi Network API / UniFi OS",
             "site": self.site,
-            "devices": devices,
-            "clients": clients,
-            "health": health,
+            "devices": self._sanitize(devices, ("_id", "mac", "name", "model", "type", "state", "ip", "version", "adopted", "uptime", "num_sta")),
+            "clients": self._sanitize(clients, ("mac", "hostname", "ip", "name", "network", "essid", "signal", "is_wired", "uptime", "last_seen")),
+            "health": self._sanitize(health, ("subsystem", "status", "num_adopted", "num_disconnected", "num_pending", "num_disabled", "num_user", "num_guest", "num_iot", "num_sta")),
             "read_only": True,
             "credential_storage": "none",
         }
