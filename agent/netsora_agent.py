@@ -6,7 +6,7 @@ from __future__ import annotations
 import concurrent.futures, ipaddress, json, platform, re, socket, subprocess, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 ALLOWED_ORIGINS = {"https://alifathalrahman38.github.io", "http://localhost:8000", "http://127.0.0.1:8000"}
 PORTS = (21, 22, 23, 53, 80, 81, 443, 445, 554, 515, 631, 3389, 4370, 5000, 5001, 8000, 8080, 8443, 8291, 8728, 8729, 9100, 37777, 34567)
 
@@ -47,6 +47,8 @@ def vendor_from_mac(mac: str) -> str:
 
 def classify(opened: list[int], hostname: str) -> tuple[str, float, str]:
     h = hostname.lower()
+    if any(x in h for x in ("zkteco", "zk-", "anviz", "suprema", "biometric", "attendance", "finger")):
+        return "جهاز حضور/بصمة محتمل", 0.94, "اسم الجهاز يحتوي على علامة مرتبطة بأجهزة الحضور؛ يلزم تأكيد الموديل"
     if 4370 in opened:
         return "جهاز حضور/بصمة محتمل", 0.82, "المنفذ 4370 شائع في بعض أجهزة الحضور؛ يلزم تأكيد الشركة/الموديل"
     if 8291 in opened or 8728 in opened or 8729 in opened:
@@ -59,6 +61,8 @@ def classify(opened: list[int], hostname: str) -> tuple[str, float, str]:
         return "كمبيوتر أو سيرفر محتمل", 0.76, "خدمات Windows"
     if 5000 in opened or 5001 in opened:
         return "NAS / سيرفر محتمل", 0.72, "منافذ تخزين"
+    if any(x in h for x in ("nvr", "dvr", "camera", "ipc")):
+        return "كاميرا IP أو NVR محتمل", 0.86, "اسم الجهاز يشير إلى كاميرا أو مسجل فيديو"
     if any(x in h for x in ("printer", "print")):
         return "طابعة محتملة", 0.70, "اسم الجهاز"
     if any(x in h for x in ("camera", "ipc", "nvr", "dvr")):
@@ -138,6 +142,10 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/health":
             return self.send_json(200, {"name": "NETSORA Local Agent", "version": VERSION, "status": "ready"})
+        if self.path == "/capabilities":
+            return self.send_json(200, {"discovery": ["icmp", "arp", "reverse_dns", "tcp_fingerprint"],
+                "snmp": {"available": False, "status": "planned", "note": "SNMPv3 read-only adapter is not implemented yet."},
+                "remote_access": False, "device_management": False})
         self.send_json(404, {"error": "Not found"})
     def do_POST(self):
         origin = self.headers.get("Origin", "")
@@ -149,6 +157,8 @@ class Handler(BaseHTTPRequestHandler):
             size = int(self.headers.get("Content-Length", "0"))
             if size > 2048: return self.send_json(413, {"error": "Request too large"})
             data = json.loads(self.rfile.read(size) or b"{}")
+            if data.get("profile") == "snmp":
+                return self.send_json(501, {"error": "SNMPv3 adapter is not available yet. Choose basic discovery; no SNMP credentials were used."})
             results = discover(str(data.get("cidr", "")))
             return self.send_json(200, {"devices": results, "count": len(results), "timestamp": int(time.time())})
         except (ValueError, json.JSONDecodeError) as exc:
