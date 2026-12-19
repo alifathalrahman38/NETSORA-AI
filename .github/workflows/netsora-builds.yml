@@ -11,6 +11,10 @@ on:
       - '.github/workflows/netsora-builds.yml'
   workflow_dispatch:
 
+concurrency:
+  group: netsora-builds-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
