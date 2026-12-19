@@ -50,11 +50,25 @@ section[id]{scroll-margin-top:90px}
 @media(max-width:760px){.shell{padding:12px 12px 88px}.top{margin:-12px -12px 16px;padding:11px 13px;position:relative}.hero{padding:20px;margin-bottom:13px}.hero h2{font-size:20px}.hero:after{font-size:42px}.nav{position:fixed;z-index:50;bottom:0;left:0;right:0;margin:0;padding:7px 5px calc(7px + env(safe-area-inset-bottom));border-radius:17px 17px 0 0;display:grid;grid-template-columns:repeat(5,1fr);gap:2px;background:rgba(7,16,29,.96);backdrop-filter:blur(18px);box-shadow:0 -8px 28px #0007}.nav .btn{min-height:55px;padding:6px 2px;display:flex;flex-direction:column;gap:3px;font-size:9px;white-space:normal}.nav .btn:before{font-size:19px}.grid{gap:9px}.metric{padding:13px;min-height:116px}.metric strong{font-size:23px}.panel{padding:15px}.layout{gap:10px}.topology{padding:14px 6px}.node{min-width:75px;padding:10px 6px;font-size:10px}}
 @media(min-width:761px){.hero{margin-top:8px}.nav{position:sticky;top:76px;z-index:15}}
 
+
+/* NETSORA unified operations modules — continuation of the existing visual system */
+.module-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 16px}
+.module-card{display:flex;align-items:center;gap:12px;min-width:0;text-align:right;padding:15px 14px;border:1px solid #29445e;border-radius:16px;background:linear-gradient(145deg,#12263b,#0b1726);color:var(--txt);font:inherit;cursor:pointer;transition:transform .18s,border-color .18s,background .18s;box-shadow:0 8px 22px #0002}
+.module-card:hover{transform:translateY(-2px);border-color:#4bcaf5;background:linear-gradient(145deg,#17344e,#101d31)}
+.module-icon{display:grid;place-items:center;flex:0 0 42px;height:42px;border-radius:13px;background:linear-gradient(145deg,#0c6689,#383b86);color:#e8faff;font-size:22px;box-shadow:0 6px 18px #087eaf33}
+.module-copy{display:grid;gap:5px;min-width:0}.module-copy b{font-size:12px}.module-copy small{font-size:10px;line-height:1.6;color:#91a8c0}.module-arrow{margin-right:auto;color:#5dcdf3;font-size:22px}
+@media(max-width:760px){.module-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}.module-card{padding:11px 9px;gap:8px;border-radius:13px}.module-icon{flex-basis:34px;height:34px;border-radius:10px;font-size:18px}.module-copy b{font-size:11px}.module-copy small{font-size:9px}.module-arrow{font-size:18px}}
 </style>
 </head>
 <body><main class="shell">
 <header class="top"><div class="brand"><div class="logo">N</div><div><h1>NETSORA AI</h1><div class="muted">MULTI-VENDOR NETWORK OPERATIONS</div></div></div><div class="status" id="appState">● وضع الواجهة · محرك الاكتشاف غير متصل</div></header>
 <section class="hero"><h2>مركز عمليات الشبكة الذكي</h2><p>اكتشاف ومراقبة الراوترات والجدران النارية والسيرفرات والسويتشات ونقاط الوصول والكاميرات والطابعات، مهما اختلفت الشركة المصنعة: UniFi UDM وDrayTek وMikroTik وCisco وFortinet وTP-Link وHuawei وAruba وغيرها.</p></section>
+<section class="module-grid" aria-label="الوحدات الرئيسية">
+<button class="module-card" onclick="showTab('inventory')"><span class="module-icon">▦</span><span class="module-copy"><b>إدارة الأصول</b><small>سجل موحد للأجهزة والمواقع</small></span><span class="module-arrow">‹</span></button>
+<button class="module-card" onclick="showTab('discovery')"><span class="module-icon">⌕</span><span class="module-copy"><b>اكتشاف الشبكة</b><small>فحص محلي للأجهزة المصرح بها</small></span><span class="module-arrow">‹</span></button>
+<button class="module-card" onclick="showTab('diagnostics')"><span class="module-icon">⌁</span><span class="module-copy"><b>مركز التشخيص</b><small>فحوصات ومؤشرات الاتصال</small></span><span class="module-arrow">‹</span></button>
+<button class="module-card" onclick="showTab('security')"><span class="module-icon">◈</span><span class="module-copy"><b>الأمان والوصول</b><small>حماية الربط والإدارة عن بُعد</small></span><span class="module-arrow">‹</span></button>
+</section>
 <nav class="nav"><button class="btn active" data-tab="home"><span>الرئيسية</span></button><button class="btn" data-tab="inventory"><span>الأجهزة</span></button><button class="btn" data-tab="discovery"><span>الاكتشاف</span></button><button class="btn" data-tab="diagnostics"><span>التشخيص</span></button><button class="btn" data-tab="security"><span>الأمان</span></button></nav>
 <section id="home">
 <div class="grid"><div class="metric"><div class="label">إجمالي الأصول</div><strong id="assetCount">0</strong><small>أجهزة محفوظة محلياً</small></div><div class="metric"><div class="label">الشركات المدعومة بالتصميم</div><strong>متعدد</strong><small>لا يعتمد على MikroTik فقط</small></div><div class="metric"><div class="label">الأجهزة المكتشفة حياً</div><strong id="liveCount">—</strong><small>نتائج آخر فحص فعلي</small></div><div class="metric"><div class="label">حالة الاتصال</div><strong class="warn" id="connectionState">غير متصل</strong><small>لا توجد قراءة حية بعد</small></div></div>
