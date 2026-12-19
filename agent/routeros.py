@@ -20,6 +20,8 @@ READ_ONLY_COMMANDS = frozenset({
     "/ip/address/print",
     "/ip/route/print",
     "/ip/service/print",
+    "/ip/arp/print",
+    "/ip/dhcp-server/lease/print",
 })
 
 class RouterOSError(Exception):
@@ -179,11 +181,40 @@ class RouterOSClient:
             ("addresses", "/ip/address/print"),
             ("routes", "/ip/route/print"),
             ("services", "/ip/service/print"),
+            ("arp", "/ip/arp/print"),
+            ("dhcp_leases", "/ip/dhcp-server/lease/print"),
         ):
             result[key] = self.read(command)
         version = ""
         if result["resource"]:
             version = result["resource"][0].get("version", "")
+        # Merge RouterOS ARP and DHCP tables into a deduplicated, read-only device list.
+        discovered = {}
+        for row in result.get("arp", []):
+            address = row.get("address")
+            if not address:
+                continue
+            discovered[address] = {
+                "ip": address, "mac": row.get("mac-address", ""),
+                "interface": row.get("interface", ""), "hostname": "",
+                "source": "ARP", "reachable": row.get("complete") == "true",
+            }
+        for row in result.get("dhcp_leases", []):
+            address = row.get("address")
+            if not address:
+                continue
+            item = discovered.setdefault(address, {
+                "ip": address, "mac": row.get("mac-address", ""),
+                "interface": row.get("interface", ""), "hostname": row.get("host-name", ""),
+                "source": "DHCP", "reachable": row.get("status") == "bound",
+            })
+            item["mac"] = item.get("mac") or row.get("mac-address", "")
+            item["hostname"] = row.get("host-name") or item.get("hostname", "")
+            item["source"] = "ARP + DHCP" if item["source"] == "ARP" else "DHCP"
+            item["lease_status"] = row.get("status", "")
+        result["devices"] = list(discovered.values())
+        result["arp_count"] = len(result.get("arp", []))
+        result["dhcp_lease_count"] = len(result.get("dhcp_leases", []))
         result["routeros_family"] = "7" if version.startswith("7") else (
             "6.49" if version.startswith("6.49") else "unknown")
         result["read_only"] = True
