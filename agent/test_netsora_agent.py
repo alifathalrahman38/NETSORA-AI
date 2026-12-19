@@ -1,6 +1,6 @@
 import unittest
 import ipaddress
-from netsora_agent import validate_network, validate_monitor_targets, classify, vendor_from_mac, validate_agent_host
+from netsora_agent import validate_network, validate_monitor_targets, classify, vendor_from_mac, validate_agent_host, capabilities_payload
 
 class DiscoveryTests(unittest.TestCase):
     def test_agent_host_header_is_loopback_only(self):
@@ -8,6 +8,19 @@ class DiscoveryTests(unittest.TestCase):
         self.assertTrue(validate_agent_host("127.0.0.1:8765"))
         self.assertFalse(validate_agent_host("netsora.example.com"))
         self.assertFalse(validate_agent_host("10.29.0.5:8765"))
+
+    def test_capabilities_do_not_claim_remote_access_is_ready(self):
+        caps = capabilities_payload()
+        self.assertEqual(caps["remote_access"]["enabled"], False)
+        self.assertEqual(caps["remote_access"]["status"], "not_configured")
+        self.assertIn("pairing", caps["remote_access"]["reason"])
+        self.assertFalse(caps["device_management"])
+
+    def test_capabilities_keep_vendor_adapters_read_only(self):
+        caps = capabilities_payload()
+        self.assertEqual(caps["routeros_api_ssl"]["mode"], "read_only")
+        self.assertEqual(caps["unifi_api"]["mode"], "read_only")
+        self.assertEqual(caps["snmp"]["mode"], "read_only")
 
     def test_school_size_subnet_is_allowed(self):
         network = validate_network("10.29.0.1/21")
