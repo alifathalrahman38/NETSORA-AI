@@ -8,7 +8,7 @@ This Python service is the trusted-LAN bridge used by the NETSORA AI dashboard. 
 - Discovers private IPv4 networks up to one `/21` (2,046 usable addresses) using ICMP, the local ARP cache, reverse DNS, and conservative TCP probes.
 - Reports IP, hostname, MAC when available, open ports, tentative device type/vendor, confidence, and evidence. Fingerprint/attendance and NVR classifications are clues, not guaranteed identification.
 - Provides bounded ICMP monitoring for 1–100 previously registered private IPv4 addresses through `POST /monitor`.
-- Provides read-only RouterOS API-SSL inventory through `POST /routeros/inventory`, targeting private IPv4 addresses on TCP/8729. The adapter allowlists print-only commands and supports RouterOS 6.49 and 7.
+- Provides read-only RouterOS API-SSL inventory through `POST /routeros/inventory`, targeting private IPv4 addresses on TCP/8729. The adapter allowlists print-only commands and supports RouterOS 6.49 and 7. It combines ARP and DHCP leases with RouterOS neighbor discovery (MNDP/LLDP) and bridge forwarding-table observations to enrich device identity and switch-port/VLAN hints where the router exposes them.
 - Provides read-only UniFi OS/UDM inventory through `POST /unifi/inventory`, using verified HTTPS.
 - Provides read-only SNMPv3 authPriv inventory through `POST /snmpv3/inventory`, using the optional PySNMP 7 dependency and bounded interface reads.
 - Checks request Host headers and browser Origin headers as additional local-service protections.
@@ -61,7 +61,8 @@ For a future remote deployment, keep the Agent private on the school-side host a
 ## Common inventory model
 
 Adapters should normalize supported device information into:
-- Identity: IP, MAC, hostname, vendor, model, serial (when available and authorized).
+- Identity: IP, MAC, hostname, vendor, model, serial (when available and authorized); RouterOS neighbor identity/platform/version/board when advertised.
+- Topology hints: bridge, learned bridge port, and VLAN ID from the RouterOS bridge host table when available.
 - Role: router/firewall, switch, server, access point, camera/NVR, printer, endpoint, UPS, attendance device.
 - Health: uptime, CPU, memory, temperature, interfaces, link state, and traffic when the device exposes them.
 - Events: link changes, resource thresholds, reachability, and service health.
