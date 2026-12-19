@@ -1,5 +1,5 @@
 import unittest
-from routeros import encode_length, encode_sentence, parse_sentence, READ_ONLY_COMMANDS, validate_router_host
+from routeros import encode_length, encode_sentence, parse_sentence, READ_ONLY_COMMANDS, validate_router_host, validate_router_port
 
 class RouterOSProtocolTests(unittest.TestCase):
     def test_private_lan_host_is_accepted(self):
@@ -14,6 +14,17 @@ class RouterOSProtocolTests(unittest.TestCase):
     def test_loopback_target_is_rejected(self):
         with self.assertRaises(ValueError):
             validate_router_host("127.0.0.1")
+
+    def test_only_api_ssl_port_is_allowed(self):
+        self.assertEqual(validate_router_port(8729), 8729)
+        for port in (8728, 8291, 80, 443, 0, 65536):
+            with self.subTest(port=port), self.assertRaises(ValueError):
+                validate_router_port(port)
+
+    def test_reserved_and_multicast_hosts_are_rejected(self):
+        for host in ("0.0.0.0", "224.0.0.1", "169.254.1.1"):
+            with self.subTest(host=host), self.assertRaises(ValueError):
+                validate_router_host(host)
 
     def test_length_encoding_boundaries(self):
         self.assertEqual(encode_length(127), b"\x7f")
