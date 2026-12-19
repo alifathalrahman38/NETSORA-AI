@@ -166,6 +166,10 @@ def validate_agent_host(host: str) -> bool:
     """Reject unexpected Host headers to reduce DNS-rebinding exposure."""
     return (host or "").lower() in ALLOWED_HOSTS
 
+def validate_agent_origin(origin: str) -> bool:
+    """Allow state-changing/local inventory requests only from known UI origins."""
+    return (origin or "") in ALLOWED_ORIGINS
+
 class Handler(BaseHTTPRequestHandler):
     def host_allowed(self) -> bool:
         if validate_agent_host(self.headers.get("Host", "")):
@@ -204,8 +208,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.host_allowed(): return
         origin = self.headers.get("Origin", "")
-        if origin and origin not in ALLOWED_ORIGINS:
-            return self.send_json(403, {"error": "Origin not allowed"})
+        if not validate_agent_origin(origin):
+            return self.send_json(403, {"error": "A trusted NETSORA UI Origin is required."})
         if self.path not in ("/discover", "/monitor", "/routeros/inventory", "/unifi/inventory", "/snmpv3/inventory", "/inventory/merge"):
             return self.send_json(404, {"error": "Not found"})
         try:
