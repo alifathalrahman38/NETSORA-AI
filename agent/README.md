@@ -7,13 +7,13 @@ This is the local-network bridge for the vendor-neutral NETSORA AI dashboard.
 - Exposes a loopback-only API at `127.0.0.1:8765`.
 - Scans one private IPv4 subnet no larger than `/21` (up to 2,046 usable addresses).
 - Uses ICMP ping, the operating system ARP cache, reverse DNS, and conservative TCP service probes.
-- Returns IP, hostname, MAC when available, open ports, and a tentative device category. Port 4370 is flagged as a *possible* attendance/fingerprint terminal signature, not a confirmed identification.
+- Returns IP, hostname, MAC when available, open ports, and a tentative device category. Port 4370 and recognizable DNS/hostnames (for example, ZKTeco or attendance labels) are flagged as *possible* attendance/fingerprint terminal signatures, not confirmed identification. Recognizable NVR/camera hostnames are also treated as hints.
 
 ## Important limitations
 - Discovery is vendor-neutral, but this MVP is **not yet full vendor identification or device management**.
 - Port signatures are clues only; they cannot reliably identify UDM, DrayTek, Cisco, Fortinet, MikroTik, or every server model.
 - Accurate vendor/model identification and live telemetry require adapters using SNMPv3 where supported and authenticated manufacturer APIs (UniFi Network API, DrayTek management interfaces, RouterOS API, Cisco APIs/SNMP, FortiOS API, Omada, and others).
-- No passwords are stored or accepted by this discovery MVP. It does not change device configurations.
+- No passwords are stored or accepted by this discovery MVP. It does not change device configurations. `/capabilities` reports the implemented features. SNMPv3 is explicitly marked unavailable until its read-only adapter is implemented; selecting the reserved SNMP profile returns HTTP 501 rather than silently pretending to scan with SNMP.
 - The current browser integration talks to `127.0.0.1` on the same computer running this Agent. The Android APK is a WebView shell and does not yet run this Python Agent or securely reach an Agent on another computer. Phone-to-school and remote multi-school access require a separately authenticated, encrypted pairing/tunnel design. Do not bind this Agent to `0.0.0.0` or expose it or router management ports to the public internet.
 
 ## Run locally
