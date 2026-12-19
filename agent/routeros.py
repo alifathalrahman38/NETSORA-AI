@@ -6,6 +6,7 @@ commands are exposed by this module.
 """
 from __future__ import annotations
 
+import ipaddress
 import socket
 import ssl
 from typing import Iterable
@@ -90,6 +91,16 @@ def parse_sentence(words: list[str]) -> dict:
             result[key] = value
     return result
 
+def validate_router_host(host: str) -> str:
+    """Accept only a private IPv4 literal; do not resolve arbitrary hostnames."""
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError as exc:
+        raise ValueError("Router host must be a private IPv4 address.") from exc
+    if address.version != 4 or not address.is_private or address.is_loopback or address.is_link_local:
+        raise ValueError("Router host must be a private LAN IPv4 address.")
+    return str(address)
+
 class RouterOSClient:
     """Small read-only RouterOS API client. Use API-SSL and a trusted cert."""
 
@@ -98,6 +109,7 @@ class RouterOSClient:
                  ssl_context: ssl.SSLContext | None = None):
         if not host or not username or not password:
             raise ValueError("Host, username and password are required.")
+        host = validate_router_host(host)
         if not (1 <= int(port) <= 65535):
             raise ValueError("Invalid TCP port.")
         self.host, self.username, self.password = host, username, password
