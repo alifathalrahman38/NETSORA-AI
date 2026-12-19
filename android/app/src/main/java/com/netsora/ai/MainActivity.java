@@ -58,13 +58,12 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String version() { return "0.4.0-android-native"; }
 
         @JavascriptInterface public void startDiscovery(final String cidr) {
-            final String base;
-            try { base = validateCidr(cidr); }
+            try { validateCidr(cidr); }
             catch (Exception e) {
                 deliverError(e.getMessage());
                 return;
             }
-            new Thread(() -> scanCidr(base), "netsora-scan").start();
+            new Thread(() -> scanCidr(cidr), "netsora-scan").start();
         }
     }
 
@@ -86,7 +85,7 @@ public class MainActivity extends Activity {
     }
 
     private long[] validateCidr(String cidr) throws Exception {
-        if (cidr == null || !cidr.matches("\\\\d{1,3}\\\\.\\\\d{1,3}\\\\.\\\\d{1,3}\\\\.\\\\d{1,3}/(?:21|22|23|24)"))
+        if (cidr == null || !cidr.matches("\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}/(?:21|22|23|24)"))
             throw new Exception("أدخل شبكة خاصة بصيغة /21 أو /22 أو /23 أو /24. الحد الأقصى 2046 عنواناً.");
         String[] parts = cidr.split("/");
         long address = ipToLong(parts[0]);
