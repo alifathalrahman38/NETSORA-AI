@@ -48,7 +48,16 @@ OUI = {
     "A4:14:37": "Dahua", "3C:EF:8C": "Dahua", "DC:A6:32": "Raspberry Pi"
 }
 def vendor_from_mac(mac: str) -> str:
-    return OUI.get(mac.upper().replace("-", ":")[:8], "غير معروف من MAC")
+    """Return a cautious OUI hint; randomized/local MACs cannot identify a vendor."""
+    normalized = str(mac or "").strip().upper().replace("-", ":")
+    if not re.fullmatch(r"(?:[0-9A-F]{2}:){5}[0-9A-F]{2}", normalized):
+        return "MAC غير صالح"
+    first_octet = int(normalized[:2], 16)
+    if first_octet & 0x01:
+        return "MAC متعدد الإرسال — ليس عنوان جهاز فردي"
+    if first_octet & 0x02:
+        return "MAC خاص/عشوائي — لا يمكن تحديد الشركة"
+    return OUI.get(normalized[:8], "غير معروف من MAC")
 
 def classify(opened: list[int], hostname: str) -> tuple[str, float, str]:
     h = hostname.lower()
