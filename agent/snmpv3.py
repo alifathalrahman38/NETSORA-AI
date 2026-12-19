@@ -28,6 +28,39 @@ class SNMPv3Error(Exception):
     """SNMPv3 transport, authentication, or protocol error."""
 
 
+
+def classify_snmp_identity(identity: dict) -> dict:
+    """Infer vendor and broad role only from explicit SNMP identity strings."""
+    description = str(identity.get("sysDescr", "") or "").strip()
+    object_id = str(identity.get("sysObjectID", "") or "").strip()
+    name = str(identity.get("sysName", "") or "").strip()
+    evidence_text = " ".join((description, object_id, name)).lower()
+    vendors = (
+        ("MikroTik", ("mikrotik", "routeros")),
+        ("Ubiquiti", ("ubiquiti", "unifi")),
+        ("Cisco", ("cisco",)),
+        ("Huawei", ("huawei",)),
+        ("Hikvision", ("hikvision",)),
+        ("Dahua", ("dahua",)),
+        ("Aruba", ("aruba", "hewlett packard enterprise")),
+        ("TP-Link", ("tp-link", "tplink")),
+        ("ZKTeco", ("zkteco",)),
+    )
+    vendor = next((label for label, terms in vendors
+                   if any(term in evidence_text for term in terms)), "")
+    role = "جهاز شبكة عبر SNMP"
+    if any(term in evidence_text for term in ("hikvision", "dahua")):
+        role = "كاميرا أو NVR محتمل"
+    elif "zkteco" in evidence_text:
+        role = "جهاز حضور/بصمة محتمل"
+    elif vendor in ("MikroTik", "Ubiquiti", "Cisco", "Huawei", "Aruba", "TP-Link"):
+        role = "راوتر أو سويتش أو نقطة وصول"
+    model = description[:160] if description else ""
+    confidence = 0.85 if vendor else 0.55
+    evidence = [value for value in (description, object_id) if value]
+    return {"vendor": vendor, "model": model, "device_type": role,
+            "confidence": confidence, "evidence": evidence}
+
 class SNMPv3Client:
     """Read-only SNMPv3 authPriv inventory using PySNMP 7."""
 
