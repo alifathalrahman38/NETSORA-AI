@@ -97,9 +97,21 @@ def validate_router_host(host: str) -> str:
         address = ipaddress.ip_address(host)
     except ValueError as exc:
         raise ValueError("Router host must be a private IPv4 address.") from exc
-    if address.version != 4 or not address.is_private or address.is_loopback or address.is_link_local:
+    if (address.version != 4 or not address.is_private or address.is_global or
+            address.is_loopback or address.is_link_local or address.is_multicast or
+            address.is_unspecified or address.is_reserved):
         raise ValueError("Router host must be a private LAN IPv4 address.")
     return str(address)
+
+def validate_router_port(port: int) -> int:
+    """Only the standard RouterOS API-SSL listener is permitted."""
+    try:
+        value = int(port)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("RouterOS API-SSL port must be 8729.") from exc
+    if value != DEFAULT_PORT:
+        raise ValueError("Only the RouterOS API-SSL port 8729 is permitted.")
+    return value
 
 class RouterOSClient:
     """Small read-only RouterOS API client. Use API-SSL and a trusted cert."""
@@ -110,10 +122,9 @@ class RouterOSClient:
         if not host or not username or not password:
             raise ValueError("Host, username and password are required.")
         host = validate_router_host(host)
-        if not (1 <= int(port) <= 65535):
-            raise ValueError("Invalid TCP port.")
+        port = validate_router_port(port)
         self.host, self.username, self.password = host, username, password
-        self.port, self.timeout = int(port), timeout
+        self.port, self.timeout = port, timeout
         self.ssl_context = ssl_context or ssl.create_default_context()
 
     def _read_reply(self, sock) -> list[dict]:
