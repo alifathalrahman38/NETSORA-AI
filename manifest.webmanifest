@@ -1,0 +1,21 @@
+{
+  "name": "NETSORA AI — Network Intelligence",
+  "short_name": "NETSORA AI",
+  "description": "منصة ذكية لمراقبة الشبكات وتشخيص MikroTik بأمان",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#07111f",
+  "theme_color": "#07111f",
+  "icons": [
+    {
+      "src": "./assets/netsora-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
