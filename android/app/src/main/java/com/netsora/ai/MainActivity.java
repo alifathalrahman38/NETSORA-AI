@@ -79,21 +79,28 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface public String localNetworkCidr() {
             try {
-                Enumeration<NetworkInterface> interfaces = NetworkInterface.getNetworkInterfaces();
-                while (interfaces.hasMoreElements()) {
-                    NetworkInterface ni = interfaces.nextElement();
-                    if (!ni.isUp() || ni.isLoopback()) continue;
-                    for (InterfaceAddress ia : ni.getInterfaceAddresses()) {
-                        if (!(ia.getAddress() instanceof Inet4Address)) continue;
-                        String ip = ia.getAddress().getHostAddress();
-                        int prefix = ia.getNetworkPrefixLength();
-                        if (prefix < 21 || prefix > 24) continue;
-                        long address = ipToLong(ip);
-                        long mask = (0xffffffffL << (32 - prefix)) & 0xffffffffL;
-                        long network = address & mask;
-                        int a = (int)((network >> 24) & 255), b = (int)((network >> 16) & 255);
-                        boolean privateRange = a == 10 || (a == 172 && b >= 16 && b <= 31) || (a == 192 && b == 168);
-                        if (privateRange) return longToIp(network) + "/" + prefix;
+                // Prefer Wi-Fi (wlan*) over mobile-data interfaces so a 5G handset
+                // scans the router it is actually connected to over Wi-Fi.
+                for (int pass = 0; pass < 2; pass++) {
+                    Enumeration<NetworkInterface> interfaces = NetworkInterface.getNetworkInterfaces();
+                    while (interfaces.hasMoreElements()) {
+                        NetworkInterface ni = interfaces.nextElement();
+                        if (!ni.isUp() || ni.isLoopback()) continue;
+                        String ifName = ni.getName() == null ? "" : ni.getName().toLowerCase();
+                        boolean wifi = ifName.startsWith("wlan") || ifName.startsWith("wifi");
+                        if ((pass == 0 && !wifi) || (pass == 1 && wifi)) continue;
+                        for (InterfaceAddress ia : ni.getInterfaceAddresses()) {
+                            if (!(ia.getAddress() instanceof Inet4Address)) continue;
+                            String ip = ia.getAddress().getHostAddress();
+                            int prefix = ia.getNetworkPrefixLength();
+                            if (prefix < 21 || prefix > 24) continue;
+                            long address = ipToLong(ip);
+                            long mask = (0xffffffffL << (32 - prefix)) & 0xffffffffL;
+                            long network = address & mask;
+                            int a = (int)((network >> 24) & 255), b = (int)((network >> 16) & 255);
+                            boolean privateRange = a == 10 || (a == 172 && b >= 16 && b <= 31) || (a == 192 && b == 168);
+                            if (privateRange) return longToIp(network) + "/" + prefix;
+                        }
                     }
                 }
             } catch (Exception ignored) {}
