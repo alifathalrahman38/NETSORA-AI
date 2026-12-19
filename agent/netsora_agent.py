@@ -11,6 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 VERSION = "0.5.0"
 ALLOWED_ORIGINS = {"https://alifathalrahman38.github.io", "http://localhost:8000", "http://127.0.0.1:8000"}
+ALLOWED_HOSTS = {"127.0.0.1:8765", "localhost:8765", "127.0.0.1", "localhost"}
 PORTS = (21, 22, 23, 53, 80, 81, 443, 445, 554, 515, 631, 3389, 4370, 5000, 5001, 8000, 8080, 8443, 8291, 8728, 8729, 9100, 37777, 34567)
 
 def ping(ip: str) -> bool:
@@ -144,7 +145,17 @@ def discover(cidr: str) -> list[dict]:
             item["evidence"].append("مطابقة بادئة MAC (OUI)")
     return results
 
+def validate_agent_host(host: str) -> bool:
+    """Reject unexpected Host headers to reduce DNS-rebinding exposure."""
+    return (host or "").lower() in ALLOWED_HOSTS
+
 class Handler(BaseHTTPRequestHandler):
+    def host_allowed(self) -> bool:
+        if validate_agent_host(self.headers.get("Host", "")):
+            return True
+        self.send_json(403, {"error": "Agent accepts requests only through localhost."})
+        return False
+
     def send_json(self, status: int, payload: dict):
         body = json.dumps(payload, ensure_ascii=False).encode()
         self.send_response(status)
@@ -157,6 +168,7 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
     def do_OPTIONS(self):
+        if not self.host_allowed(): return
         origin = self.headers.get("Origin", "")
         if origin not in ALLOWED_ORIGINS:
             return self.send_json(403, {"error": "Origin not allowed"})
@@ -166,6 +178,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Access-Control-Allow-Headers", "Content-Type")
         self.end_headers()
     def do_GET(self):
+        if not self.host_allowed(): return
         if self.path == "/health":
             return self.send_json(200, {"name": "NETSORA Local Agent", "version": VERSION, "status": "ready"})
         if self.path == "/capabilities":
@@ -176,6 +189,7 @@ class Handler(BaseHTTPRequestHandler):
                 "remote_access": False, "device_management": False})
         self.send_json(404, {"error": "Not found"})
     def do_POST(self):
+        if not self.host_allowed(): return
         origin = self.headers.get("Origin", "")
         if origin and origin not in ALLOWED_ORIGINS:
             return self.send_json(403, {"error": "Origin not allowed"})
