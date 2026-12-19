@@ -1,0 +1,54 @@
+import unittest
+from device_registry import normalize_observation, merge_observations
+
+class DeviceRegistryTests(unittest.TestCase):
+    def test_normalizes_routeros_aliases(self):
+        item = normalize_observation({
+            "address": "10.29.0.8", "mac-address": "AA-BB-CC-DD-EE-FF",
+            "identity": "SW-CORE", "neighbor_board": "CRS326",
+            "bridge_port": "ether5", "vlan_id": "20"
+        }, "routeros")
+        self.assertEqual(item["ip"], "10.29.0.8")
+        self.assertEqual(item["mac"], "aa:bb:cc:dd:ee:ff")
+        self.assertEqual(item["hostname"], "SW-CORE")
+        self.assertEqual(item["model"], "CRS326")
+        self.assertEqual(item["vlan_id"], "20")
+
+    def test_merges_same_device_by_mac_across_sources(self):
+        devices = merge_observations({
+            "routeros": [{"ip": "10.29.0.8", "mac-address": "aa:bb:cc:dd:ee:ff",
+                          "identity": "SW-CORE", "neighbor_board": "CRS326"}],
+            "snmpv3": [{"ip_address": "10.29.0.8", "mac_address": "AA:BB:CC:DD:EE:FF",
+                        "manufacturer": "MikroTik", "model": "CRS326", "status": "up"}],
+            "local_discovery": [{"ip": "10.29.0.8", "mac": "aa:bb:cc:dd:ee:ff",
+                                 "open_ports": [22, 443]}],
+        })
+        self.assertEqual(len(devices), 1)
+        self.assertEqual(set(devices[0]["sources"]),
+                         {"routeros", "snmpv3", "local_discovery"})
+        self.assertEqual(devices[0]["vendor"], "MikroTik")
+        self.assertEqual(devices[0]["model"], "CRS326")
+
+    def test_merges_by_ip_when_mac_missing(self):
+        devices = merge_observations({
+            "local": [{"ip": "10.29.0.12", "hostname": "printer"}],
+            "snmp": [{"ip": "10.29.0.12", "vendor": "HP"}],
+        })
+        self.assertEqual(len(devices), 1)
+        self.assertEqual(devices[0]["vendor"], "HP")
+
+    def test_invalid_public_ip_is_not_normalized(self):
+        item = normalize_observation({"ip": "8.8.8.8", "hostname": "x"}, "test")
+        self.assertEqual(item["ip"], "")
+        self.assertEqual(item["hostname"], "x")
+
+    def test_conflicting_identifiers_are_preserved(self):
+        devices = merge_observations({
+            "routeros": [{"ip": "10.29.0.8", "mac": "aa:bb:cc:dd:ee:ff"}],
+            "snmp": [{"ip": "10.29.0.8", "mac": "11:22:33:44:55:66"}],
+        })
+        self.assertEqual(len(devices), 1)
+        self.assertTrue(any(c["field"] == "mac" for c in devices[0]["conflicts"]))
+
+if __name__ == "__main__":
+    unittest.main()
