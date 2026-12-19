@@ -16,9 +16,17 @@ import android.view.ViewGroup;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.net.InetAddress;
+import java.net.NetworkInterface;
+import java.net.InterfaceAddress;
+import java.net.Inet4Address;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.UnknownHostException;
+import java.util.Enumeration;
+import java.util.HashMap;
+import java.util.Map;
+import java.io.BufferedReader;
+import java.io.FileReader;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -55,7 +63,30 @@ public class MainActivity extends Activity {
     }
 
     private class NativeBridge {
-        @JavascriptInterface public String version() { return "0.4.0-android-native"; }
+        @JavascriptInterface public String version() { return "0.4.1-android-native"; }
+
+        @JavascriptInterface public String localNetworkCidr() {
+            try {
+                Enumeration<NetworkInterface> interfaces = NetworkInterface.getNetworkInterfaces();
+                while (interfaces.hasMoreElements()) {
+                    NetworkInterface ni = interfaces.nextElement();
+                    if (!ni.isUp() || ni.isLoopback()) continue;
+                    for (InterfaceAddress ia : ni.getInterfaceAddresses()) {
+                        if (!(ia.getAddress() instanceof Inet4Address)) continue;
+                        String ip = ia.getAddress().getHostAddress();
+                        int prefix = ia.getNetworkPrefixLength();
+                        if (prefix < 21 || prefix > 24) continue;
+                        long address = ipToLong(ip);
+                        long mask = (0xffffffffL << (32 - prefix)) & 0xffffffffL;
+                        long network = address & mask;
+                        int a = (int)((network >> 24) & 255), b = (int)((network >> 16) & 255);
+                        boolean privateRange = a == 10 || (a == 172 && b >= 16 && b <= 31) || (a == 192 && b == 168);
+                        if (privateRange) return longToIp(network) + "/" + prefix;
+                    }
+                }
+            } catch (Exception ignored) {}
+            return "";
+        }
 
         @JavascriptInterface public void startDiscovery(final String cidr) {
             try { validateCidr(cidr); }
@@ -105,6 +136,7 @@ public class MainActivity extends Activity {
         try { range = validateCidr(cidr); }
         catch (Exception e) { deliverError(e.getMessage()); return; }
         final JSONArray devices = new JSONArray();
+        final Map<String, String> arp = readArpTable();
         final AtomicInteger completed = new AtomicInteger(0);
         int total = (int)(range[1] - range[0] + 1);
         final CountDownLatch latch = new CountDownLatch(total);
@@ -127,7 +159,7 @@ public class MainActivity extends Activity {
                             JSONObject d = new JSONObject();
                             d.put("ip", ip);
                             d.put("hostname", reverseName(ip));
-                            d.put("mac", "");
+                            d.put("mac", arp.containsKey(ip) ? arp.get(ip) : "");
                             d.put("vendor", "غير معروف — يلزم ARP/SNMP أو واجهة الشركة");
                             d.put("type", classify(open));
                             d.put("confidence", open.length() > 0 ? 0.55 : 0.2);
@@ -154,6 +186,22 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) {}
         final String payload = result.toString();
         mainHandler.post(() -> webView.evaluateJavascript("window.onNativeDiscoveryResult(" + JSONObject.quote(payload) + ")", null));
+    }
+
+    private Map<String, String> readArpTable() {
+        Map<String, String> entries = new HashMap<>();
+        try (BufferedReader reader = new BufferedReader(new FileReader("/proc/net/arp"))) {
+            String line;
+            reader.readLine();
+            while ((line = reader.readLine()) != null) {
+                String[] fields = line.trim().split("\\s+");
+                if (fields.length >= 4 && fields[3].matches("(?i)([0-9a-f]{2}:){5}[0-9a-f]{2}")
+                        && !fields[3].equalsIgnoreCase("00:00:00:00:00:00")) {
+                    entries.put(fields[0], fields[3].toUpperCase());
+                }
+            }
+        } catch (Exception ignored) {}
+        return entries;
     }
 
     private String reverseName(String ip) {
