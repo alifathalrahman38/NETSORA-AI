@@ -79,5 +79,14 @@ class DiscoveryTests(unittest.TestCase):
     def test_mikrotik_oui(self):
         self.assertEqual(vendor_from_mac("00:0c:42:aa:bb:cc"), "MikroTik")
 
+    def test_randomized_mac_does_not_claim_a_vendor(self):
+        self.assertIn("عشوائي", vendor_from_mac("02:11:22:33:44:55"))
+
+    def test_multicast_mac_is_not_classified_as_a_device_vendor(self):
+        self.assertIn("متعدد الإرسال", vendor_from_mac("01:00:5e:00:00:01"))
+
+    def test_invalid_mac_is_rejected_for_vendor_lookup(self):
+        self.assertEqual(vendor_from_mac("not-a-mac"), "MAC غير صالح")
+
 if __name__ == "__main__":
     unittest.main()
