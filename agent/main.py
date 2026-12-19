@@ -1,13 +1,23 @@
+"""Read-only local MikroTik agent for NETSORA AI.
+
+This prototype is intended for a trusted LAN or private VPN only. It is not a
+public cloud connector and must never be exposed directly to the Internet.
+"""
+import hmac
 import os
 from typing import Any
 
-from fastapi import FastAPI, Header, HTTPException
 from dotenv import load_dotenv
-
-load_dotenv()
+from fastapi import FastAPI, Header, HTTPException
 from routeros_api import RouterOsApiPool
 
-app = FastAPI(title="NETSORA AI Local Agent", version="0.1.0")
+load_dotenv()
+
+app = FastAPI(
+    title="NETSORA AI Local Agent",
+    version="0.2.0",
+    description="Read-only MikroTik monitoring API for RouterOS 6.49 and 7.",
+)
 
 TOKEN = os.environ.get("NETSORA_AGENT_TOKEN", "")
 ROUTER_HOST = os.environ.get("MIKROTIK_HOST", "")
@@ -19,13 +29,19 @@ ROUTER_PORT = int(os.environ.get("MIKROTIK_API_PORT", "8728"))
 def authorize(authorization: str | None) -> None:
     if not TOKEN:
         raise HTTPException(status_code=503, detail="Agent token is not configured")
-    if authorization != f"Bearer {TOKEN}":
+    expected = f"Bearer {TOKEN}"
+    if not authorization or not hmac.compare_digest(authorization, expected):
         raise HTTPException(status_code=401, detail="Unauthorized")
 
 
-def router_resource(path: str) -> list[dict[str, Any]]:
+def router_snapshot() -> dict[str, Any]:
+    """Read a bounded set of RouterOS resources in one authenticated session."""
     if not all([ROUTER_HOST, ROUTER_USER, ROUTER_PASSWORD]):
-        raise HTTPException(status_code=503, detail="Router connection settings are incomplete")
+        raise HTTPException(
+            status_code=503,
+            detail="Router connection settings are incomplete",
+        )
+
     pool = None
     try:
         pool = RouterOsApiPool(
@@ -37,10 +53,80 @@ def router_resource(path: str) -> list[dict[str, Any]]:
             use_ssl=False,
         )
         api = pool.get_api()
-        return api.get_resource(path).get()
+
+        def read(path: str) -> list[dict[str, Any]]:
+            try:
+                return api.get_resource(path).get()
+            except Exception:
+                # Some RouterOS builds or restricted accounts may not expose
+                # every optional resource. Keep the rest of the snapshot usable.
+                return []
+
+        identity_rows = read("/system/identity")
+        resource_rows = read("/system/resource")
+        routerboard_rows = read("/system/routerboard")
+        interfaces = read("/interface")
+        addresses = read("/ip/address")
+        routes = read("/ip/route")
+        arp_rows = read("/ip/arp")
+        dhcp_leases = read("/ip/dhcp-server/lease")
+
+        identity = identity_rows[0] if identity_rows else {}
+        resource = resource_rows[0] if resource_rows else {}
+        board = routerboard_rows[0] if routerboard_rows else {}
+
+        interface_summary = []
+        for item in interfaces:
+            interface_summary.append({
+                "name": item.get("name"),
+                "type": item.get("type"),
+                "running": item.get("running") == "true",
+                "disabled": item.get("disabled") == "true",
+                "rx_bytes": item.get("rx-byte"),
+                "tx_bytes": item.get("tx-byte"),
+                "rx_packets": item.get("rx-packet"),
+                "tx_packets": item.get("tx-packet"),
+                "link_downs": item.get("link-downs"),
+            })
+
+        default_routes = [
+            {
+                "gateway": route.get("gateway"),
+                "active": route.get("active") == "true",
+                "distance": route.get("distance"),
+                "disabled": route.get("disabled") == "true",
+            }
+            for route in routes
+            if route.get("dst-address") in ("0.0.0.0/0", "::/0")
+        ]
+
+        return {
+            "identity": identity,
+            "resource": resource,
+            "routerboard": board,
+            "interfaces": interface_summary,
+            "addresses": [
+                {
+                    "address": row.get("address"),
+                    "network": row.get("network"),
+                    "interface": row.get("interface"),
+                    "disabled": row.get("disabled") == "true",
+                }
+                for row in addresses
+            ],
+            "default_routes": default_routes,
+            "arp_count": len(arp_rows),
+            "dhcp_lease_count": len(dhcp_leases),
+            "read_only": True,
+        }
+    except HTTPException:
+        raise
     except Exception:
-        # Do not return raw library exceptions; they may reveal internal details.
-        raise HTTPException(status_code=502, detail="Could not read data from MikroTik")
+        # Do not expose credentials, host details, or raw library exceptions.
+        raise HTTPException(
+            status_code=502,
+            detail="Could not read data from MikroTik; check LAN reachability and API access",
+        )
     finally:
         if pool is not None:
             try:
@@ -49,29 +135,113 @@ def router_resource(path: str) -> list[dict[str, Any]]:
                 pass
 
 
+def build_diagnostics(snapshot: dict[str, Any]) -> list[dict[str, str]]:
+    """Generate explainable indicators; these are not active network tests."""
+    findings: list[dict[str, str]] = []
+    resource = snapshot.get("resource", {})
+
+    try:
+        cpu = float(resource.get("cpu-load", 0))
+        if cpu >= 85:
+            findings.append({
+                "severity": "warning",
+                "code": "HIGH_CPU",
+                "message": f"استخدام المعالج مرتفع ({cpu:.0f}%). راجع العمليات والضغط على الراوتر.",
+            })
+    except (TypeError, ValueError):
+        pass
+
+    try:
+        total = int(resource.get("total-memory", 0))
+        free = int(resource.get("free-memory", 0))
+        if total > 0:
+            used_percent = (total - free) * 100 / total
+            if used_percent >= 90:
+                findings.append({
+                    "severity": "warning",
+                    "code": "LOW_MEMORY",
+                    "message": f"الذاكرة المستخدمة تقارب {used_percent:.0f}%. راجع الاستهلاك.",
+                })
+    except (TypeError, ValueError):
+        pass
+
+    down = [
+        item["name"]
+        for item in snapshot.get("interfaces", [])
+        if not item.get("running") and not item.get("disabled")
+    ]
+    if down:
+        findings.append({
+            "severity": "info",
+            "code": "INTERFACE_DOWN",
+            "message": "واجهات غير معطلة لكنها لا تعرض حالة تشغيل: " + ", ".join(down[:12]),
+        })
+
+    active_default = any(
+        route.get("active") and not route.get("disabled")
+        for route in snapshot.get("default_routes", [])
+    )
+    if not active_default:
+        findings.append({
+            "severity": "warning",
+            "code": "NO_ACTIVE_DEFAULT_ROUTE",
+            "message": "لم يتم العثور على مسار افتراضي نشط. تحقق من إعدادات WAN والتوجيه.",
+        })
+
+    if not findings:
+        findings.append({
+            "severity": "ok",
+            "code": "NO_BASIC_ALERTS",
+            "message": "لم تظهر مؤشرات تحذير أساسية في البيانات المقروءة. هذا لا يغني عن اختبار الإنترنت الفعلي.",
+        })
+    return findings
+
+
 @app.get("/health")
 def health(authorization: str | None = Header(default=None)):
     authorize(authorization)
-    return {"ok": True, "service": "netsora-local-agent", "version": "0.1.0"}
+    return {"ok": True, "service": "netsora-local-agent", "version": app.version}
 
 
 @app.get("/api/router/overview")
 def router_overview(authorization: str | None = Header(default=None)):
     authorize(authorization)
-    identity = router_resource("/system/identity")
-    resources = router_resource("/system/resource")
-    interfaces = router_resource("/interface")
+    snapshot = router_snapshot()
     return {
-        "identity": identity[0] if identity else {},
-        "resource": resources[0] if resources else {},
-        "interfaces": [
-            {
-                "name": item.get("name"),
-                "type": item.get("type"),
-                "running": item.get("running") == "true",
-                "disabled": item.get("disabled") == "true",
-            }
-            for item in interfaces
-        ],
+        "identity": snapshot["identity"],
+        "resource": snapshot["resource"],
+        "routerboard": snapshot["routerboard"],
+        "interfaces": snapshot["interfaces"],
         "read_only": True,
     }
+
+
+@app.get("/api/router/diagnostics")
+def router_diagnostics(authorization: str | None = Header(default=None)):
+    authorize(authorization)
+    snapshot = router_snapshot()
+    return {
+        "router": snapshot["identity"].get("name", "MikroTik"),
+        "version": snapshot["resource"].get("version"),
+        "findings": build_diagnostics(snapshot),
+        "summary": {
+            "interfaces_total": len(snapshot["interfaces"]),
+            "interfaces_running": sum(
+                1 for item in snapshot["interfaces"] if item["running"]
+            ),
+            "default_routes_active": sum(
+                1 for item in snapshot["default_routes"] if item["active"]
+            ),
+            "arp_entries": snapshot["arp_count"],
+            "dhcp_leases": snapshot["dhcp_lease_count"],
+        },
+        "read_only": True,
+        "note": "تشخيص مبني على بيانات الراوتر فقط؛ لا يتم إرسال ping أو تغيير أي إعداد.",
+    }
+
+
+@app.get("/api/router/interfaces")
+def router_interfaces(authorization: str | None = Header(default=None)):
+    authorize(authorization)
+    snapshot = router_snapshot()
+    return {"interfaces": snapshot["interfaces"], "read_only": True}
