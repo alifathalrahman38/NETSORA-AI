@@ -1,0 +1,29 @@
+import unittest
+import ipaddress
+from netsora_agent import validate_network, classify, vendor_from_mac
+
+class DiscoveryTests(unittest.TestCase):
+    def test_school_size_subnet_is_allowed(self):
+        network = validate_network("10.29.0.1/21")
+        self.assertEqual(str(network), "10.29.0.0/21")
+        self.assertEqual(network.num_addresses - 2, 2046)
+
+    def test_larger_subnet_is_rejected(self):
+        with self.assertRaises(ValueError):
+            validate_network("10.29.0.0/20")
+
+    def test_public_subnet_is_rejected(self):
+        with self.assertRaises(ValueError):
+            validate_network("8.8.8.0/24")
+
+    def test_attendance_port_is_only_a_likely_match(self):
+        label, confidence, evidence = classify([4370], "")
+        self.assertIn("حضور/بصمة محتمل", label)
+        self.assertLess(confidence, 1.0)
+        self.assertIn("يلزم تأكيد", evidence)
+
+    def test_mikrotik_oui(self):
+        self.assertEqual(vendor_from_mac("00:0c:42:aa:bb:cc"), "MikroTik")
+
+if __name__ == "__main__":
+    unittest.main()
