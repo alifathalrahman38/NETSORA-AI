@@ -240,6 +240,80 @@ def router_diagnostics(authorization: str | None = Header(default=None)):
     }
 
 
+@app.get("/api/router/devices")
+def router_devices(authorization: str | None = Header(default=None)):
+    """Return devices already visible in RouterOS ARP and DHCP lease tables."""
+    authorize(authorization)
+    snapshot = router_snapshot()
+    # Re-read only the device tables in one session so no raw credentials leave the agent.
+    pool = None
+    try:
+        pool = RouterOsApiPool(
+            host=ROUTER_HOST,
+            username=ROUTER_USER,
+            password=ROUTER_PASSWORD,
+            port=ROUTER_PORT,
+            plaintext_login=True,
+            use_ssl=False,
+        )
+        api = pool.get_api()
+        arp_rows = api.get_resource("/ip/arp").get()
+        lease_rows = api.get_resource("/ip/dhcp-server/lease").get()
+        devices: dict[str, dict[str, Any]] = {}
+
+        for row in arp_rows:
+            address = row.get("address")
+            if not address:
+                continue
+            devices[address] = {
+                "ip": address,
+                "mac": row.get("mac-address"),
+                "interface": row.get("interface"),
+                "hostname": None,
+                "source": "arp",
+                "reachable": row.get("complete") == "true",
+            }
+
+        for row in lease_rows:
+            address = row.get("address")
+            if not address:
+                continue
+            item = devices.setdefault(address, {
+                "ip": address,
+                "mac": row.get("mac-address"),
+                "interface": row.get("interface"),
+                "hostname": row.get("host-name"),
+                "source": "dhcp",
+                "reachable": row.get("status") == "bound",
+            })
+            item["mac"] = item.get("mac") or row.get("mac-address")
+            item["hostname"] = row.get("host-name") or item.get("hostname")
+            item["source"] = "arp+dhcp" if item["source"] == "arp" else "dhcp"
+            item["lease_status"] = row.get("status")
+            item["server"] = row.get("server")
+
+        return {
+            "devices": list(devices.values()),
+            "count": len(devices),
+            "discovery_method": "RouterOS ARP and DHCP tables",
+            "read_only": True,
+            "note": "هذه الأجهزة التي ظهرت في جداول الراوتر فقط؛ ليست عملية مسح نشطة لكل الشبكة.",
+        }
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(
+            status_code=502,
+            detail="Could not read RouterOS ARP/DHCP device tables",
+        )
+    finally:
+        if pool is not None:
+            try:
+                pool.disconnect()
+            except Exception:
+                pass
+
+
 @app.get("/api/router/interfaces")
 def router_interfaces(authorization: str | None = Header(default=None)):
     authorize(authorization)
