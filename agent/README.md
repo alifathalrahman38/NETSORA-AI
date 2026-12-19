@@ -74,3 +74,10 @@ python -m pip install -r requirements-snmpv3.txt
 The local Agent exposes `POST /snmpv3/inventory` with `host` (private IPv4 literal), `username`, `auth_key`, and `priv_key`; optional `auth_protocol` (SHA, SHA256, MD5), `priv_protocol` (AES or DES), and `port` (161) are supported. SNMPv3 authPriv is required. The adapter reads system identity and interface-table OIDs only, with a bounded interface walk; it never sends SNMP SET. Credentials are request-scoped and are not persisted. Configure SNMPv3 on each managed device with a dedicated least-privilege user and restrict SNMP access to the Agent host. UDP/161 must be reachable on the trusted management network.
 
 These adapters are implemented in the local Agent API, but the public dashboard does not yet provide their credential forms. Test from the computer running the Agent, on the same trusted LAN. Do not paste live credentials into GitHub, chat, shell history, or source files. A successful unit test validates local input handling, not authentication against a physical UDM or switch.
+
+
+## Dashboard connection panels
+
+The GitHub Pages dashboard now includes local credential forms for RouterOS, UniFi OS (UDM/UDM Pro), and SNMPv3. They send requests directly to the loopback Agent at `127.0.0.1:8765`; passwords and SNMP keys are cleared from the form after each attempt and are not written to localStorage. The Agent returns a restricted UniFi field set rather than forwarding arbitrary controller response fields. The browser and Agent must run on the same computer for this local mode. The dashboard does not provide remote multi-site access; that requires the separately designed authenticated outbound relay.
+
+The CI workflow installs the optional PySNMP dependency and checks that the required PySNMP 7 API symbols are available before running unit tests. A passing CI run still does not prove compatibility with a particular UDM firmware or switch model; controlled hardware testing is required.
