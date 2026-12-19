@@ -118,6 +118,26 @@ def validate_router_port(port: int) -> int:
         raise ValueError("Only the RouterOS API-SSL port 8729 is permitted.")
     return value
 
+def enrich_bridge_port_details(devices: list[dict], bridge_ports: list[dict]) -> list[dict]:
+    """Attach configured bridge-port facts to devices learned on those ports."""
+    ports = {}
+    for row in bridge_ports:
+        name = row.get("interface", "")
+        if name:
+            ports[name] = row
+    for device in devices:
+        name = device.get("bridge_port", "")
+        port = ports.get(name)
+        if not port:
+            continue
+        device["bridge_port_bridge"] = port.get("bridge", "")
+        device["bridge_port_pvid"] = port.get("pvid", "")
+        device["bridge_port_hw"] = port.get("hw", "")
+        device["bridge_port_edge"] = port.get("edge", "")
+        device["bridge_port_disabled"] = port.get("disabled", "")
+        device["bridge_port_role"] = port.get("role", "")
+    return devices
+
 class RouterOSClient:
     """Small read-only RouterOS API client. Use API-SSL and a trusted cert."""
 
@@ -255,6 +275,7 @@ class RouterOSClient:
                 item["vlan_id"] = row.get("vid", "")
                 item["source"] += " + Bridge table"
 
+        enrich_bridge_port_details(list(discovered.values()), result.get("bridge_ports", []))
         result["devices"] = list(discovered.values())
         result["arp_count"] = len(result.get("arp", []))
         result["dhcp_lease_count"] = len(result.get("dhcp_leases", []))
