@@ -6,6 +6,7 @@ on:
     paths:
       - 'android/**'
       - 'agent/**'
+      - 'index.html'
       - 'docs/UPLOAD_KEY_SETUP.md'
       - 'docs/WINDOWS_AGENT_SETUP.md'
       - '.github/workflows/netsora-builds.yml'
