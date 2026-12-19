@@ -237,8 +237,23 @@ class Handler(BaseHTTPRequestHandler):
                 if not username or not password:
                     return self.send_json(400, {"error": "RouterOS username and password are required."})
                 inventory = RouterOSClient(host, username, password, port=port, timeout=5.0).inventory()
-                return self.send_json(200, {"router": inventory, "host": host,
-                    "transport": "API-SSL", "read_only": True, "credential_storage": "none"})
+                # Expose a canonical device list alongside the detailed snapshot.
+                router_rows = list(inventory.get("devices", []))
+                identity = (inventory.get("identity") or [{}])[0]
+                resource = (inventory.get("resource") or [{}])[0]
+                router_rows.append({
+                    "ip": host, "hostname": identity.get("name", ""),
+                    "vendor": "MikroTik", "model": resource.get("board-name", ""),
+                    "platform": "RouterOS", "version": resource.get("version", ""),
+                    "device_type": "راوتر MikroTik", "source": "RouterOS identity",
+                    "confidence": 1.0,
+                    "evidence": ["هوية الراوتر جُمعت عبر RouterOS API-SSL"]
+                })
+                canonical = merge_observations({"routeros": router_rows})
+                return self.send_json(200, {"router": inventory, "devices": router_rows,
+                    "canonical_devices": canonical, "device_count": len(canonical),
+                    "host": host, "transport": "API-SSL", "read_only": True,
+                    "credential_storage": "none"})
             if self.path == "/unifi/inventory":
                 host = validate_controller_host(str(data.get("host", "")))
                 username, password = str(data.get("username", "")), str(data.get("password", ""))
@@ -258,8 +273,20 @@ class Handler(BaseHTTPRequestHandler):
                     auth_protocol=str(data.get("auth_protocol", "SHA")),
                     priv_protocol=str(data.get("priv_protocol", "AES")),
                     port=data.get("port", 161)).inventory()
-                return self.send_json(200, {"inventory": inventory, "read_only": True,
-                    "transport": "SNMPv3 authPriv", "credential_storage": "none"})
+                ident = inventory.get("identity", {})
+                snmp_rows = [{
+                    "ip": host, "hostname": ident.get("sysName", ""),
+                    "model": ident.get("sysObjectID", ""),
+                    "platform": ident.get("sysDescr", ""),
+                    "device_type": "جهاز شبكة عبر SNMP", "source": "SNMPv3",
+                    "confidence": 0.65,
+                    "evidence": ["SNMPv3 authPriv: sysName/sysDescr/sysObjectID"]
+                }]
+                canonical = merge_observations({"snmpv3": snmp_rows})
+                return self.send_json(200, {"inventory": inventory, "devices": snmp_rows,
+                    "canonical_devices": canonical, "device_count": len(canonical),
+                    "read_only": True, "transport": "SNMPv3 authPriv",
+                    "credential_storage": "none"})
             if data.get("profile") == "snmp":
                 return self.send_json(501, {"error": "SNMPv3 adapter is not available yet. Choose basic discovery; no SNMP credentials were used."})
             results = discover(str(data.get("cidr", "")))
