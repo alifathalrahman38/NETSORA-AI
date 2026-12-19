@@ -11,6 +11,7 @@ This Python service is the trusted-LAN bridge used by the NETSORA AI dashboard. 
 - Provides read-only RouterOS API-SSL inventory through `POST /routeros/inventory`, targeting private IPv4 addresses on TCP/8729. The adapter allowlists print-only commands and supports RouterOS 6.49 and 7. It combines ARP and DHCP leases with RouterOS neighbor discovery (MNDP/LLDP) and bridge forwarding-table observations to enrich device identity and switch-port/VLAN hints where the router exposes them.
 - Provides read-only UniFi OS/UDM inventory through `POST /unifi/inventory`, using verified HTTPS.
 - Provides read-only SNMPv3 authPriv inventory through `POST /snmpv3/inventory`, using the optional PySNMP 7 dependency and bounded interface reads.
+- Provides a canonical cross-source registry through `POST /inventory/merge`. Submit observations grouped under source names (for example `routeros`, `unifi`, `snmpv3`, `local_discovery`); it deduplicates by normalized MAC first and private IPv4 second, retains source records, and reports conflicting identity fields for review. It does not itself connect to those adapters.
 - Checks request Host headers and browser Origin headers as additional local-service protections.
 
 ## Important boundaries
@@ -48,7 +49,8 @@ python -m pip install -r requirements-snmpv3.txt
 - `POST /monitor` — bounded ICMP status checks for 1–100 private IPv4 targets.
 - `POST /routeros/inventory` — read-only RouterOS inventory; request includes `host`, `username`, `password`, and optional `port` (default 8729).
 - `POST /unifi/inventory` — read-only UniFi inventory; request includes `host`, `username`, `password`, and optional `site`.
-- `POST /snmpv3/inventory` — read-only SNMPv3 inventory; requires `host`, `username`, `auth_key`, and `priv_key`, with optional protocol and port fields.
+- `POST /snmpv3/inventory` — read-only SNMPv3 inventory;
+- `POST /inventory/merge` — merge previously collected adapter observations into one canonical device list; JSON body: `{"sources":{"routeros":[...],"snmpv3":[...],"local_discovery":[...]}}` (up to 12 sources and 2,048 rows per source); requires `host`, `username`, `auth_key`, and `priv_key`, with optional protocol and port fields.
 
 Credentials are request-scoped and are not intentionally written to disk or returned in API responses. Do not put real credentials in source control, chat, screenshots, shell history, or support tickets.
 
