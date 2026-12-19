@@ -37,7 +37,7 @@ public class MainActivity extends Activity {
     private WebView webView;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private static final String HOME = "https://alifathalrahman38.github.io/NETSORA-AI/";
-    private static final int[] PORTS = {80, 443, 22, 554, 8291, 9100, 3389, 5000, 8080};
+    private static final int[] PORTS = {80, 443, 22, 554, 8291, 9100, 3389, 5000, 8080, 4370, 37777, 8000, 34567, 8728, 8729};
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -230,9 +230,10 @@ public class MainActivity extends Activity {
     }
 
     private String classify(JSONArray ports) {
-        boolean camera = has(ports, 554);
-        if (camera) return "كاميرا / NVR محتمل";
-        if (has(ports, 8291)) return "MikroTik محتمل";
+        if (has(ports, 4370)) return "جهاز حضور وانصراف / بصمة محتمل";
+        if (has(ports, 554) || has(ports, 37777) || has(ports, 8000) || has(ports, 34567))
+            return "كاميرا / NVR محتمل";
+        if (has(ports, 8291) || has(ports, 8728) || has(ports, 8729)) return "MikroTik محتمل";
         if (has(ports, 9100)) return "طابعة محتملة";
         if (has(ports, 3389) || has(ports, 445)) return "Windows / كمبيوتر محتمل";
         if (has(ports, 22) && (has(ports, 80) || has(ports, 443))) return "خادم / راوتر محتمل";
