@@ -13,6 +13,11 @@ import android.webkit.WebSettings;
 import android.webkit.WebResourceRequest;
 import android.content.Intent;
 import android.net.Uri;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.LinkProperties;
+import android.net.LinkAddress;
 import android.view.ViewGroup;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -78,9 +83,25 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String version() { return "0.5.3-android-native"; }
 
         @JavascriptInterface public String localNetworkCidr() {
+            // Prefer Android's actual active Wi-Fi network over interface-name guesses.
             try {
-                // Prefer Wi-Fi (wlan*) over mobile-data interfaces so a 5G handset
-                // scans the router it is actually connected to over Wi-Fi.
+                ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+                if (cm != null) {
+                    Network active = cm.getActiveNetwork();
+                    NetworkCapabilities caps = active == null ? null : cm.getNetworkCapabilities(active);
+                    LinkProperties links = active == null ? null : cm.getLinkProperties(active);
+                    if (caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) && links != null) {
+                        for (LinkAddress link : links.getLinkAddresses()) {
+                            if (!(link.getAddress() instanceof Inet4Address)) continue;
+                            String cidr = boundedPrivateCidr(link.getAddress().getHostAddress(), link.getPrefixLength());
+                            if (!cidr.isEmpty()) return cidr;
+                        }
+                    }
+                }
+            } catch (Exception ignored) {}
+            // Compatibility fallback for Android devices without usable active-network metadata.
+            try {
+                // Prefer Wi-Fi (wlan*) over mobile-data interfaces.
                 for (int pass = 0; pass < 2; pass++) {
                     Enumeration<NetworkInterface> interfaces = NetworkInterface.getNetworkInterfaces();
                     while (interfaces.hasMoreElements()) {
@@ -92,14 +113,8 @@ public class MainActivity extends Activity {
                         for (InterfaceAddress ia : ni.getInterfaceAddresses()) {
                             if (!(ia.getAddress() instanceof Inet4Address)) continue;
                             String ip = ia.getAddress().getHostAddress();
-                            int prefix = ia.getNetworkPrefixLength();
-                            if (prefix < 21 || prefix > 24) continue;
-                            long address = ipToLong(ip);
-                            long mask = (0xffffffffL << (32 - prefix)) & 0xffffffffL;
-                            long network = address & mask;
-                            int a = (int)((network >> 24) & 255), b = (int)((network >> 16) & 255);
-                            boolean privateRange = a == 10 || (a == 172 && b >= 16 && b <= 31) || (a == 192 && b == 168);
-                            if (privateRange) return longToIp(network) + "/" + prefix;
+                            String cidr = boundedPrivateCidr(ip, ia.getNetworkPrefixLength());
+                            if (!cidr.isEmpty()) return cidr;
                         }
                     }
                 }
@@ -115,6 +130,19 @@ public class MainActivity extends Activity {
             }
             new Thread(() -> scanCidr(cidr), "netsora-scan").start();
         }
+    }
+
+    private static String boundedPrivateCidr(String ip, int prefix) {
+        // Keep automatic scans bounded to at most 2046 usable hosts.
+        if (prefix < 21 || prefix > 24) return "";
+        try {
+            long address = ipToLong(ip);
+            long mask = (0xffffffffL << (32 - prefix)) & 0xffffffffL;
+            long network = address & mask;
+            int a = (int)((network >> 24) & 255), b = (int)((network >> 16) & 255);
+            boolean privateRange = a == 10 || (a == 172 && b >= 16 && b <= 31) || (a == 192 && b == 168);
+            return privateRange ? longToIp(network) + "/" + prefix : "";
+        } catch (Exception ignored) { return ""; }
     }
 
     private static long ipToLong(String ip) throws Exception {
