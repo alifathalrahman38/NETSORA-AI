@@ -85,13 +85,30 @@ document.getElementById('connectRouter').addEventListener('click',async()=>{cons
 
 function showAdapterResult(box, payload){
  box.innerHTML='';
- const inv=payload.inventory||{};
- const sections=[['معلومات الجهاز',inv.identity||{}],['الصحة',Array.isArray(inv.health)?inv.health[0]||{}:{}]];
- sections.forEach(([title,obj])=>{const wrap=document.createElement('div');wrap.className='device';wrap.style.display='block';const h=document.createElement('b');h.textContent=title;wrap.append(h);Object.entries(obj).slice(0,20).forEach(([k,v])=>{if(typeof v==='object')return;const line=document.createElement('div');line.className='device-meta';line.textContent=k+': '+String(v);wrap.append(line)});box.append(wrap)});
- const devices=inv.devices||inv.clients||inv.interfaces||[];
- const wrap=document.createElement('div');wrap.className='device';wrap.style.display='block';const h=document.createElement('b');h.textContent='العناصر المقروءة ('+devices.length+')';wrap.append(h);
- devices.slice(0,150).forEach(d=>{const line=document.createElement('div');line.className='device-meta';line.textContent=[d.name||d.hostname||d.mac||d.ip||'عنصر شبكة',d.model||d.type||'',d.ip||'',d.mac||'',d.state||d.status||''].filter(Boolean).join(' · ');wrap.append(line)});box.append(wrap);
- const health=inv.health||[];if(health.length){const h2=document.createElement('div');h2.className='device-meta';h2.textContent='مؤشرات الصحة: '+health.length;box.append(h2)}
+ const inv=payload.inventory||{}, router=payload.router||{};
+ const addSection=(title,rows,format)=>{
+  const wrap=document.createElement('div');wrap.className='device';wrap.style.display='block';
+  const h=document.createElement('b');h.textContent=title+' ('+rows.length+')';wrap.append(h);
+  if(!rows.length){const empty=document.createElement('div');empty.className='device-meta';empty.textContent='لا توجد بيانات معروضة في هذا القسم.';wrap.append(empty)}
+  rows.slice(0,150).forEach(item=>{const line=document.createElement('div');line.className='device-meta';line.textContent=format(item);wrap.append(line)});
+  box.append(wrap);
+ };
+ const addObject=(title,obj)=>{
+  if(!obj||typeof obj!=='object'||Array.isArray(obj))return;
+  const wrap=document.createElement('div');wrap.className='device';wrap.style.display='block';
+  const h=document.createElement('b');h.textContent=title;wrap.append(h);
+  Object.entries(obj).slice(0,30).forEach(([k,v])=>{if(v===null||typeof v==='object')return;const line=document.createElement('div');line.className='device-meta';line.textContent=k+': '+String(v);wrap.append(line)});
+  box.append(wrap);
+ };
+ addObject('هوية الجهاز',inv.identity||router.identity||{});
+ addObject('معلومات الراوتر',router);
+ addSection('أجهزة UniFi',inv.devices||[],d=>[d.name||d.mac||d.ip||'جهاز',d.model||d.type||'',d.ip||'',d.mac||'',d.state||''].filter(Boolean).join(' · '));
+ addSection('الأجهزة المتصلة / العملاء',inv.clients||[],d=>[d.hostname||d.name||d.mac||d.ip||'عميل',d.network||d.essid||'',d.ip||'',d.mac||'',d.signal!==undefined?'Signal '+d.signal:''].filter(Boolean).join(' · '));
+ addSection('واجهات SNMP',inv.interfaces||[],d=>[d.name||d.ifName||d.index||'واجهة',d.status||d.operStatus||'',d.speed||'',d.mac||''].filter(Boolean).join(' · '));
+ addSection('مؤشرات الصحة',inv.health||[],d=>Object.entries(d).filter(([,v])=>v!==null&&typeof v!=='object').map(([k,v])=>k+': '+v).join(' · '));
+ if(!inv.devices&&!inv.clients&&!inv.interfaces&&!inv.health&&!inv.identity&&!router.identity){
+  const note=document.createElement('div');note.className='device-meta';note.textContent='تم استلام الرد، لكن تنسيقه لا يحتوي على أقسام معروفة للعرض.';box.append(note);
+ }
 }
 async function runAdapter({button,host,user,passwordFields,credentialKeys,path,log,box,extra={},timeoutMs=45000}){
  const btn=document.getElementById(button),ip=document.getElementById(host).value.trim(),username=document.getElementById(user).value.trim(),logEl=document.getElementById(log),boxEl=document.getElementById(box);
