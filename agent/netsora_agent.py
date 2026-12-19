@@ -9,7 +9,7 @@ from unifi import UniFiClient, validate_controller_host
 from snmpv3 import SNMPv3Client, validate_snmp_target
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 ALLOWED_ORIGINS = {"https://alifathalrahman38.github.io", "http://localhost:8000", "http://127.0.0.1:8000"}
 PORTS = (21, 22, 23, 53, 80, 81, 443, 445, 554, 515, 631, 3389, 4370, 5000, 5001, 8000, 8080, 8443, 8291, 8728, 8729, 9100, 37777, 34567)
 
@@ -102,6 +102,29 @@ def validate_network(cidr: str):
         raise ValueError("للحماية، الحد الأقصى للفحص هو شبكة /21 واحدة (2046 عنواناً).")
     return network
 
+def validate_monitor_targets(values) -> list[str]:
+    if not isinstance(values, list) or not values or len(values) > 100:
+        raise ValueError("أرسل قائمة من 1 إلى 100 عنوان IP.")
+    targets = []
+    for value in values:
+        ip = ipaddress.ip_address(str(value))
+        if ip.version != 4 or not ip.is_private or ip.is_multicast or ip.is_loopback or ip.is_unspecified:
+            raise ValueError("تحديث الحالة يسمح فقط بعناوين IPv4 الخاصة للأجهزة المسجلة.")
+        targets.append(str(ip))
+    return list(dict.fromkeys(targets))
+
+def monitor_targets(values) -> list[dict]:
+    targets = validate_monitor_targets(values)
+    def check(ip):
+        started = time.monotonic()
+        online = ping(ip)
+        return {"ip": ip, "status": "متصل" if online else "غير متصل",
+                "reachable": online, "checked_at": int(time.time()),
+                "latency_ms": round((time.monotonic() - started) * 1000) if online else None,
+                "method": "ICMP"}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=min(20, len(targets))) as pool:
+        return list(pool.map(check, targets))
+
 def discover(cidr: str) -> list[dict]:
     network = validate_network(cidr)
     hosts = [str(x) for x in network.hosts()]
@@ -156,12 +179,15 @@ class Handler(BaseHTTPRequestHandler):
         origin = self.headers.get("Origin", "")
         if origin and origin not in ALLOWED_ORIGINS:
             return self.send_json(403, {"error": "Origin not allowed"})
-        if self.path not in ("/discover", "/routeros/inventory", "/unifi/inventory", "/snmpv3/inventory"):
+        if self.path not in ("/discover", "/monitor", "/routeros/inventory", "/unifi/inventory", "/snmpv3/inventory"):
             return self.send_json(404, {"error": "Not found"})
         try:
             size = int(self.headers.get("Content-Length", "0"))
             if size > 8192: return self.send_json(413, {"error": "Request too large"})
             data = json.loads(self.rfile.read(size) or b"{}")
+            if self.path == "/monitor":
+                results = monitor_targets(data.get("ips"))
+                return self.send_json(200, {"devices": results, "count": len(results), "timestamp": int(time.time())})
             if self.path == "/routeros/inventory":
                 host = validate_router_host(str(data.get("host", "")))
                 username = str(data.get("username", ""))
