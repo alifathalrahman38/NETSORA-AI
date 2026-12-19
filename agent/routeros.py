@@ -118,6 +118,22 @@ def validate_router_port(port: int) -> int:
         raise ValueError("Only the RouterOS API-SSL port 8729 is permitted.")
     return value
 
+def classify_neighbor_observation(platform: str = "", board: str = "",
+                                 identity: str = "") -> tuple[str, float, list[str]]:
+    """Classify only explicit vendor/model hints advertised by RouterOS neighbors."""
+    values = " ".join((platform, board, identity)).strip().lower()
+    evidence = [value for value in (platform, board, identity) if value]
+    if "mikrotik" in values or "routeros" in values:
+        return "MikroTik / RouterOS", 0.98, evidence
+    if "ubiquiti" in values or "unifi" in values:
+        return "Ubiquiti / UniFi network device", 0.92, evidence
+    if "cisco" in values:
+        return "Cisco network device", 0.92, evidence
+    if "huawei" in values:
+        return "Huawei network device", 0.90, evidence
+    if "aruba" in values:
+        return "Aruba network device", 0.90, evidence
+    return "غير محدد — بيانات الجار لا تكفي", 0.0, evidence
 def enrich_bridge_port_details(devices: list[dict], bridge_ports: list[dict]) -> list[dict]:
     """Attach configured bridge-port facts to devices learned on those ports."""
     ports = {}
@@ -262,6 +278,12 @@ class RouterOSClient:
                 item["neighbor_platform"] = row.get("platform", "")
                 item["neighbor_version"] = row.get("version", "")
                 item["neighbor_board"] = row.get("board", "")
+                kind, confidence, evidence = classify_neighbor_observation(
+                    row.get("platform", ""), row.get("board", ""), row.get("identity", ""))
+                if confidence:
+                    item["device_type"] = kind
+                    item["classification_confidence"] = confidence
+                    item["classification_evidence"] = evidence
                 item["interface"] = item.get("interface") or row.get("interface", "")
                 item["hostname"] = item.get("hostname") or row.get("identity", "")
                 item["source"] = item["source"] + " + Neighbor discovery"
