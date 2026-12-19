@@ -75,7 +75,7 @@ public class MainActivity extends Activity {
     }
 
     private class NativeBridge {
-        @JavascriptInterface public String version() { return "0.5.2-android-native"; }
+        @JavascriptInterface public String version() { return "0.5.3-android-native"; }
 
         @JavascriptInterface public String localNetworkCidr() {
             try {
@@ -159,7 +159,7 @@ public class MainActivity extends Activity {
         final AtomicInteger completed = new AtomicInteger(0);
         int total = (int)(range[1] - range[0] + 1);
         final CountDownLatch latch = new CountDownLatch(total);
-        ExecutorService pool = Executors.newFixedThreadPool(48);
+        ExecutorService pool = Executors.newFixedThreadPool(96);
         for (long host = range[0]; host <= range[1]; host++) {
             final String ip = longToIp(host);
             pool.execute(() -> {
@@ -279,7 +279,14 @@ public class MainActivity extends Activity {
     // Conservative OUI hints: these identify a registered MAC prefix, not the exact device model.
     private String vendorFromMac(String mac) {
         if (mac == null || mac.length() < 8) return "غير معروف من MAC";
-        String prefix = mac.substring(0, 8).toUpperCase().replace('-', ':');
+        String normalized = mac.toUpperCase().replace('-', ':');
+        try {
+            int firstOctet = Integer.parseInt(normalized.substring(0, 2), 16);
+            // Locally administered addresses are commonly randomized by phones;
+            // their prefix is not a reliable manufacturer identifier.
+            if ((firstOctet & 0x02) != 0) return "MAC خاص/عشوائي — لا يمكن تحديد الشركة";
+        } catch (Exception ignored) { return "غير معروف من MAC"; }
+        String prefix = normalized.substring(0, 8);
         switch (prefix) {
             case "00:0C:42": case "2C:C8:1B": case "4C:5E:0C":
                 return "MikroTik";
@@ -297,6 +304,16 @@ public class MainActivity extends Activity {
                 return "HP";
             case "00:1E:49": case "3C:2C:30":
                 return "Dell";
+            case "00:11:32":
+                return "Synology";
+            case "00:90:A9": case "00:40:8C":
+                return "Axis";
+            case "00:50:56":
+                return "VMware";
+            case "00:15:5D":
+                return "Microsoft Hyper-V";
+            case "DC:A6:32":
+                return "Raspberry Pi";
             default:
                 return "غير معروف من MAC";
         }
