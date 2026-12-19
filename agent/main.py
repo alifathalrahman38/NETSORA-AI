@@ -2,6 +2,9 @@ import os
 from typing import Any
 
 from fastapi import FastAPI, Header, HTTPException
+from dotenv import load_dotenv
+
+load_dotenv()
 from routeros_api import RouterOsApiPool
 
 app = FastAPI(title="NETSORA AI Local Agent", version="0.1.0")
