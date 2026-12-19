@@ -1,8 +1,11 @@
 import unittest
 import ipaddress
-from netsora_agent import validate_network, validate_monitor_targets, classify, vendor_from_mac, validate_agent_host, validate_agent_origin, capabilities_payload
+from netsora_agent import VERSION, validate_network, validate_monitor_targets, classify, vendor_from_mac, validate_agent_host, validate_agent_origin, capabilities_payload
 
 class DiscoveryTests(unittest.TestCase):
+    def test_agent_version_matches_android_release(self):
+        self.assertEqual(VERSION, "0.5.3")
+
     def test_agent_host_header_is_loopback_only(self):
         self.assertTrue(validate_agent_host("localhost:8765"))
         self.assertTrue(validate_agent_host("127.0.0.1:8765"))
