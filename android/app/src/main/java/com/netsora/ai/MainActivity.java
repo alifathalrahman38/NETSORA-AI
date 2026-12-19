@@ -38,7 +38,7 @@ public class MainActivity extends Activity {
     private WebView webView;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private static final String HOME = "https://alifathalrahman38.github.io/NETSORA-AI/";
-    private static final int[] PORTS = {80, 443, 22, 139, 445, 554, 8291, 9100, 3389, 5000, 8080, 4370, 37777, 8000, 34567, 8728, 8729};
+    private static final int[] PORTS = {80, 443, 22, 139, 445, 554, 8291, 9100, 3389, 5000, 5001, 515, 631, 8080, 8443, 4370, 37777, 8000, 34567, 8728, 8729};
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -181,7 +181,7 @@ public class MainActivity extends Activity {
                             d.put("mac", arp.containsKey(ip) ? arp.get(ip) : "");
                             d.put("mac_status", arp.containsKey(ip) ? "مستخرج من جدول الجيران" : "غير متاح من Android؛ يلزم مصدر الراوتر");
                             d.put("vendor", "غير معروف — يلزم ARP/SNMP أو واجهة الشركة");
-                            d.put("type", classify(open));
+                            d.put("type", classify(open, d.optString("hostname", "")));
                             d.put("confidence", open.length() > 0 ? 0.55 : 0.2);
                             d.put("open_ports", open);
                             JSONArray evidence = new JSONArray();
@@ -309,16 +309,30 @@ public class MainActivity extends Activity {
         } catch (Exception e) { return ""; }
     }
 
-    private String classify(JSONArray ports) {
-        if (has(ports, 4370)) return "جهاز حضور وانصراف / بصمة محتمل";
-        if (has(ports, 554) || has(ports, 37777) || has(ports, 8000) || has(ports, 34567))
+    private String classify(JSONArray ports, String hostname) {
+        String name = hostname == null ? "" : hostname.toLowerCase(java.util.Locale.ROOT);
+        // Hostname clues are hints only; port evidence takes precedence.
+        if (has(ports, 4370) || containsAny(name, "zkteco", "zk-", "anviz", "suprema", "biometric", "attendance", "finger"))
+            return "جهاز حضور وانصراف / بصمة محتمل";
+        if (has(ports, 554) || has(ports, 37777) || has(ports, 8000) || has(ports, 34567)
+                || containsAny(name, "nvr", "dvr", "camera", "ipc", "hikvision", "dahua"))
             return "كاميرا / NVR محتمل";
-        if (has(ports, 8291) || has(ports, 8728) || has(ports, 8729)) return "MikroTik محتمل";
-        if (has(ports, 9100)) return "طابعة محتملة";
+        if (has(ports, 8291) || has(ports, 8728) || has(ports, 8729) || containsAny(name, "mikrotik", "routeros"))
+            return "MikroTik محتمل";
+        if (has(ports, 9100) || has(ports, 631) || has(ports, 515) || containsAny(name, "printer", "print", "hp-"))
+            return "طابعة محتملة";
         if (has(ports, 3389) || has(ports, 445)) return "Windows / كمبيوتر محتمل";
+        if (containsAny(name, "unifi", "ubnt", "access-point", "ap-"))
+            return "نقطة وصول Wi-Fi محتملة";
+        if (has(ports, 5000) || has(ports, 5001)) return "NAS / جهاز تخزين محتمل";
         if (has(ports, 22) && (has(ports, 80) || has(ports, 443))) return "خادم / راوتر محتمل";
-        if (has(ports, 80) || has(ports, 443) || has(ports, 8080)) return "واجهة ويب — نوع غير مؤكد";
+        if (has(ports, 80) || has(ports, 443) || has(ports, 8080) || has(ports, 8443))
+            return "واجهة ويب — نوع غير مؤكد";
         return "جهاز شبكة — النوع غير مؤكد";
+    }
+    private boolean containsAny(String value, String... hints) {
+        for (String hint : hints) if (value.contains(hint)) return true;
+        return false;
     }
     private boolean has(JSONArray a, int v) { for(int i=0;i<a.length();i++) if(a.optInt(i)==v) return true; return false; }
 
