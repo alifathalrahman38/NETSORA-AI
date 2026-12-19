@@ -37,6 +37,25 @@ class DeviceRegistryTests(unittest.TestCase):
         self.assertEqual(len(devices), 1)
         self.assertEqual(devices[0]["vendor"], "HP")
 
+    def test_unknown_placeholders_do_not_block_authoritative_enrichment(self):
+        devices = merge_observations({
+            "android_discovery": [{
+                "ip": "10.29.0.8", "mac": "aa:bb:cc:dd:ee:ff",
+                "hostname": "اسم غير معروف", "vendor": "غير معروف",
+                "type": "نوع غير محدد"
+            }],
+            "routeros": [{
+                "ip": "10.29.0.8", "mac": "aa:bb:cc:dd:ee:ff",
+                "identity": "SW-CORE", "vendor": "MikroTik",
+                "model": "CRS326", "role": "سويتش مُدار"
+            }]
+        })
+        self.assertEqual(len(devices), 1)
+        self.assertEqual(devices[0]["hostname"], "SW-CORE")
+        self.assertEqual(devices[0]["vendor"], "MikroTik")
+        self.assertEqual(devices[0]["model"], "CRS326")
+        self.assertEqual(devices[0]["role"], "سويتش مُدار")
+
     def test_invalid_public_ip_is_not_normalized(self):
         item = normalize_observation({"ip": "8.8.8.8", "hostname": "x"}, "test")
         self.assertEqual(item["ip"], "")
