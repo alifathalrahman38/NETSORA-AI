@@ -42,3 +42,18 @@ Read-only access is the default. Any write operation must show the proposed chan
 A first native RouterOS API adapter is available in `routeros.py` for RouterOS 6.49 and 7. It uses the RouterOS API sentence protocol over **API-SSL (TCP/8729)**, verifies TLS certificates by default, and permits only an explicit allowlist of `/print` commands for identity, resources, routerboard, interfaces, IP addresses, routes, and services. It does not expose configuration-write, reboot, or account-management commands. Unit tests cover protocol framing, reply parsing, and the read-only command guard.
 
 This adapter is a library component only at this stage: it is not yet exposed through the dashboard or local Agent HTTP API, and no credentials are stored. Configure a dedicated least-privilege RouterOS account and a trusted API-SSL certificate before a controlled local test. Do not enable the plain-text API on an untrusted network or expose API-SSL to the public internet. The next integration step is a short-lived local credential flow and a sanitized dashboard response, followed by tests against both RouterOS 6.49 and 7 hardware.
+
+
+## Local RouterOS inventory endpoint
+
+The local agent exposes `POST /routeros/inventory`. Send JSON fields `host` (private IPv4 literal), `username`, `password`, and optional `port` (default 8729). The endpoint rejects public IPs, hostnames, loopback, and link-local targets. It connects using verified TLS to RouterOS API-SSL, runs only the read-only allowlisted print commands, and returns a sanitized inventory. Credentials are used only for that request and are not written to disk, logs, browser storage, or the response. Use a dedicated least-privilege RouterOS account and a certificate trusted by the computer running the agent. The endpoint is local-agent functionality only; dashboard credential form and remote access are not implemented yet.
+
+Example request (run only on the computer hosting the agent):
+
+```bash
+curl -X POST http://127.0.0.1:8765/routeros/inventory \\
+  -H 'Content-Type: application/json' \\
+  -d '{"host":"10.29.0.1","username":"netsora-readonly","password":"ENTER_LOCALLY"}'
+```
+
+Do not put real credentials in shell history, screenshots, tickets, or source control. Prefer a local secure prompt or the future dashboard credential dialog.
