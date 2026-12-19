@@ -4,6 +4,7 @@ Python 3.10+, standard library only. Binds to loopback; scans at most one /21.
 """
 from __future__ import annotations
 import concurrent.futures, ipaddress, json, platform, re, socket, subprocess, time
+from routeros import RouterOSClient, validate_router_host
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 VERSION = "0.4.0"
@@ -145,18 +146,29 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/capabilities":
             return self.send_json(200, {"discovery": ["icmp", "arp", "reverse_dns", "tcp_fingerprint"],
                 "snmp": {"available": False, "status": "planned", "note": "SNMPv3 read-only adapter is not implemented yet."},
+                "routeros_api_ssl": {"available": True, "versions": ["6.49", "7"], "mode": "read_only", "transport": "TLS/API-SSL", "credential_storage": "none"},
                 "remote_access": False, "device_management": False})
         self.send_json(404, {"error": "Not found"})
     def do_POST(self):
         origin = self.headers.get("Origin", "")
         if origin and origin not in ALLOWED_ORIGINS:
             return self.send_json(403, {"error": "Origin not allowed"})
-        if self.path != "/discover":
+        if self.path not in ("/discover", "/routeros/inventory"):
             return self.send_json(404, {"error": "Not found"})
         try:
             size = int(self.headers.get("Content-Length", "0"))
-            if size > 2048: return self.send_json(413, {"error": "Request too large"})
+            if size > 4096: return self.send_json(413, {"error": "Request too large"})
             data = json.loads(self.rfile.read(size) or b"{}")
+            if self.path == "/routeros/inventory":
+                host = validate_router_host(str(data.get("host", "")))
+                username = str(data.get("username", ""))
+                password = str(data.get("password", ""))
+                port = int(data.get("port", 8729))
+                if not username or not password:
+                    return self.send_json(400, {"error": "RouterOS username and password are required."})
+                inventory = RouterOSClient(host, username, password, port=port, timeout=5.0).inventory()
+                return self.send_json(200, {"router": inventory, "host": host,
+                    "transport": "API-SSL", "read_only": True, "credential_storage": "none"})
             if data.get("profile") == "snmp":
                 return self.send_json(501, {"error": "SNMPv3 adapter is not available yet. Choose basic discovery; no SNMP credentials were used."})
             results = discover(str(data.get("cidr", "")))
@@ -164,7 +176,7 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, json.JSONDecodeError) as exc:
             return self.send_json(400, {"error": str(exc)})
         except Exception:
-            return self.send_json(500, {"error": "Discovery failed; check local agent logs."})
+            return self.send_json(502, {"error": "Router connection/discovery failed. Verify API-SSL, trusted certificate, credentials and LAN reachability."})
     def log_message(self, *_):
         pass
 
