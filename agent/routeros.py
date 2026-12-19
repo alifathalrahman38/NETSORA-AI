@@ -22,6 +22,9 @@ READ_ONLY_COMMANDS = frozenset({
     "/ip/service/print",
     "/ip/arp/print",
     "/ip/dhcp-server/lease/print",
+    "/ip/neighbor/print",
+    "/interface/bridge/host/print",
+    "/interface/bridge/port/print",
 })
 
 class RouterOSError(Exception):
@@ -183,6 +186,9 @@ class RouterOSClient:
             ("services", "/ip/service/print"),
             ("arp", "/ip/arp/print"),
             ("dhcp_leases", "/ip/dhcp-server/lease/print"),
+            ("neighbors", "/ip/neighbor/print"),
+            ("bridge_hosts", "/interface/bridge/host/print"),
+            ("bridge_ports", "/interface/bridge/port/print"),
         ):
             result[key] = self.read(command)
         version = ""
@@ -212,9 +218,48 @@ class RouterOSClient:
             item["hostname"] = row.get("host-name") or item.get("hostname", "")
             item["source"] = "ARP + DHCP" if item["source"] == "ARP" else "DHCP"
             item["lease_status"] = row.get("status", "")
+        # Enrich ARP/DHCP devices with RouterOS neighbor discovery (MNDP/LLDP)
+        # and bridge forwarding-table data. These are observations, not guesses.
+        by_mac = {item.get("mac", "").lower(): item for item in discovered.values()
+                  if item.get("mac")}
+        for row in result.get("neighbors", []):
+            address = row.get("address", "")
+            mac = row.get("mac-address", "").lower()
+            item = discovered.get(address) if address else None
+            if item is None and mac:
+                item = by_mac.get(mac)
+            if item is None and (address or mac):
+                item = {
+                    "ip": address, "mac": row.get("mac-address", ""),
+                    "interface": row.get("interface", ""), "hostname": "",
+                    "source": "Neighbor discovery", "reachable": bool(address),
+                }
+                discovered[address or "mac:" + mac] = item
+                if mac:
+                    by_mac[mac] = item
+            if item is not None:
+                item["neighbor_identity"] = row.get("identity", "")
+                item["neighbor_platform"] = row.get("platform", "")
+                item["neighbor_version"] = row.get("version", "")
+                item["neighbor_board"] = row.get("board", "")
+                item["interface"] = item.get("interface") or row.get("interface", "")
+                item["hostname"] = item.get("hostname") or row.get("identity", "")
+                item["source"] = item["source"] + " + Neighbor discovery"
+
+        for row in result.get("bridge_hosts", []):
+            mac = row.get("mac-address", "").lower()
+            item = by_mac.get(mac)
+            if item is not None:
+                item["bridge"] = row.get("bridge", "")
+                item["bridge_port"] = row.get("on-interface", "")
+                item["vlan_id"] = row.get("vid", "")
+                item["source"] += " + Bridge table"
+
         result["devices"] = list(discovered.values())
         result["arp_count"] = len(result.get("arp", []))
         result["dhcp_lease_count"] = len(result.get("dhcp_leases", []))
+        result["neighbor_count"] = len(result.get("neighbors", []))
+        result["bridge_host_count"] = len(result.get("bridge_hosts", []))
         result["routeros_family"] = "7" if version.startswith("7") else (
             "6.49" if version.startswith("6.49") else "unknown")
         result["read_only"] = True
