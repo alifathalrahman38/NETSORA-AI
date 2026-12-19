@@ -14,7 +14,7 @@ This is the local-network bridge for the vendor-neutral NETSORA AI dashboard.
 - Port signatures are clues only; they cannot reliably identify UDM, DrayTek, Cisco, Fortinet, MikroTik, or every server model.
 - Accurate vendor/model identification and live telemetry require adapters using SNMPv3 where supported and authenticated manufacturer APIs (UniFi Network API, DrayTek management interfaces, RouterOS API, Cisco APIs/SNMP, FortiOS API, Omada, and others).
 - No passwords are stored or accepted by this discovery MVP. It does not change device configurations.
-- Remote multi-school access is not implemented. Do not expose this agent or router management ports to the public internet.
+- The current browser integration talks to `127.0.0.1` on the same computer running this Agent. The Android APK is a WebView shell and does not yet run this Python Agent or securely reach an Agent on another computer. Phone-to-school and remote multi-school access require a separately authenticated, encrypted pairing/tunnel design. Do not bind this Agent to `0.0.0.0` or expose it or router management ports to the public internet.
 
 ## Run locally
 Python 3.10+ is required. No third-party packages are needed.
@@ -23,7 +23,7 @@ Python 3.10+ is required. No third-party packages are needed.
 python netsora_agent.py
 ```
 
-Then open the NETSORA AI GitHub Pages dashboard and choose **اكتشاف الشبكة**. Enter a private subnet you are authorized to scan, such as `192.168.10.0/24`.
+Then, on the **same computer**, open the NETSORA AI GitHub Pages dashboard and choose **اكتشاف الشبكة**. Check the Agent, enter a private subnet you are authorized to scan, such as `192.168.10.0/24`, and start discovery. Results include IP, MAC (when present in the local ARP cache), tentative vendor/type, confidence, evidence, and open ports. Use **إضافة الأجهزة المكتشفة إلى الأصول** to save the current results in that browser's local inventory.
 
 On Windows, allow the local Python process through the local firewall if prompted. The scan is intentionally capped at /24 to prevent unexpectedly scanning a large network.
 
