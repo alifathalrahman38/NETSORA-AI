@@ -56,6 +56,26 @@ class DeviceRegistryTests(unittest.TestCase):
         self.assertEqual(devices[0]["model"], "CRS326")
         self.assertEqual(devices[0]["role"], "سويتش مُدار")
 
+    def test_generic_adapter_role_does_not_block_specific_device_classification(self):
+        devices = merge_observations({
+            "unifi": [{"ip": "10.29.0.44", "mac": "aa:bb:cc:dd:ee:44",
+                       "type": "UniFi network device"}],
+            "snmpv3": [{"ip": "10.29.0.44", "mac": "aa:bb:cc:dd:ee:44",
+                        "device_type": "كاميرا أو NVR محتمل",
+                        "vendor": "Hikvision", "model": "Network Video Recorder"}]
+        })
+        self.assertEqual(len(devices), 1)
+        self.assertEqual(devices[0]["role"], "كاميرا أو NVR محتمل")
+        self.assertEqual(devices[0]["vendor"], "Hikvision")
+
+    def test_snmp_generic_role_does_not_override_unifi_client_role(self):
+        devices = merge_observations({
+            "snmpv3": [{"ip": "10.29.0.45", "device_type": "جهاز شبكة عبر SNMP"}],
+            "unifi": [{"ip": "10.29.0.45", "type": "عميل Wi-Fi"}]
+        })
+        self.assertEqual(len(devices), 1)
+        self.assertEqual(devices[0]["role"], "عميل Wi-Fi")
+
     def test_invalid_public_ip_is_not_normalized(self):
         item = normalize_observation({"ip": "8.8.8.8", "hostname": "x"}, "test")
         self.assertEqual(item["ip"], "")
