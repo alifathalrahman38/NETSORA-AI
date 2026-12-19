@@ -5,6 +5,7 @@ This directory contains the read-only MikroTik integration prototype (v0.2.0). I
 ## Current status
 
 - The agent can read router identity, RouterOS resource information, routerboard details, interface state/counters, IP addresses, default routes, ARP entry count, and DHCP lease count.
+- The devices endpoint combines entries already visible in the router's ARP and DHCP tables. It is not an active subnet sweep and may not list sleeping or silent clients.
 - It provides basic explainable diagnostics for high CPU, low memory, down interfaces, and missing active default routes.
 - All current endpoints are read-only. No configuration changes, reboot, firewall edits, or traffic shaping commands are exposed.
 - The agent is **not** a cloud connector. It has not been tested against the real school router and the public dashboard is not connected to it.
@@ -35,6 +36,7 @@ All endpoints require `Authorization: Bearer <NETSORA_AGENT_TOKEN>`.
 | GET | `/health` | Agent health and version |
 | GET | `/api/router/overview` | Identity, resources, board and interface summary |
 | GET | `/api/router/interfaces` | Interface state and byte/packet counters |
+| GET | `/api/router/devices` | Devices visible in ARP and DHCP tables |
 | GET | `/api/router/diagnostics` | Basic read-only findings and counts |
 
 Interactive API documentation is available at `/docs` while the agent is running locally.
