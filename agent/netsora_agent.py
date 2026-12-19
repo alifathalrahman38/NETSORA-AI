@@ -6,9 +6,9 @@ from __future__ import annotations
 import concurrent.futures, ipaddress, json, platform, re, socket, subprocess, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 ALLOWED_ORIGINS = {"https://alifathalrahman38.github.io", "http://localhost:8000", "http://127.0.0.1:8000"}
-PORTS = (22, 23, 53, 80, 443, 445, 554, 3389, 5000, 5001, 8000, 8080, 8443, 8291, 8728, 8729, 9100)
+PORTS = (21, 22, 23, 53, 80, 81, 443, 445, 554, 515, 631, 3389, 5000, 5001, 8000, 8080, 8443, 8291, 8728, 8729, 9100, 37777, 34567)
 
 def ping(ip: str) -> bool:
     system = platform.system().lower()
@@ -31,6 +31,44 @@ def arp_table() -> dict[str, str]:
             found[ip.group(1)] = mac.group(1).replace("-", ":").lower()
     return found
 
+OUI = {
+    "00:0C:42": "MikroTik", "2C:C8:1B": "MikroTik", "4C:5E:0C": "MikroTik",
+    "18:E8:29": "Ubiquiti", "24:5A:4C": "Ubiquiti", "FC:EC:DA": "Ubiquiti",
+    "F4:F2:6D": "TP-Link", "50:C7:BF": "TP-Link", "C0:06:C3": "TP-Link",
+    "00:1B:11": "Huawei", "48:46:FB": "Huawei", "AC:CF:85": "Huawei",
+    "00:1E:49": "Dell", "3C:2C:30": "Dell", "00:1A:A0": "HP",
+    "3C:D9:2B": "HP", "00:50:56": "VMware", "00:15:5D": "Microsoft Hyper-V",
+    "00:11:32": "Synology", "00:90:A9": "Axis", "00:40:8C": "Axis",
+    "00:18:AE": "Hikvision", "C0:56:E3": "Hikvision",
+    "A4:14:37": "Dahua", "3C:EF:8C": "Dahua", "DC:A6:32": "Raspberry Pi"
+}
+def vendor_from_mac(mac: str) -> str:
+    return OUI.get(mac.upper().replace("-", ":")[:8], "غير معروف من MAC")
+
+def classify(opened: list[int], hostname: str) -> tuple[str, float, str]:
+    h = hostname.lower()
+    if 8291 in opened or 8728 in opened or 8729 in opened:
+        return "راوتر MikroTik محتمل", 0.96, "منافذ إدارة MikroTik"
+    if 554 in opened or 37777 in opened or 34567 in opened:
+        return "كاميرا IP أو NVR محتمل", 0.78, "منافذ فيديو"
+    if 9100 in opened or 631 in opened or 515 in opened:
+        return "طابعة محتملة", 0.88, "منفذ طباعة"
+    if 3389 in opened or 445 in opened:
+        return "كمبيوتر أو سيرفر محتمل", 0.76, "خدمات Windows"
+    if 5000 in opened or 5001 in opened:
+        return "NAS / سيرفر محتمل", 0.72, "منافذ تخزين"
+    if any(x in h for x in ("printer", "print")):
+        return "طابعة محتملة", 0.70, "اسم الجهاز"
+    if any(x in h for x in ("camera", "ipc", "nvr", "dvr")):
+        return "كاميرا IP أو NVR محتمل", 0.72, "اسم الجهاز"
+    if any(x in h for x in ("ap-", "access-point", "unifi")):
+        return "نقطة وصول Wi-Fi محتملة", 0.68, "اسم الجهاز"
+    if 22 in opened and (80 in opened or 443 in opened):
+        return "جهاز شبكة مُدار أو سيرفر", 0.55, "SSH وواجهة ويب"
+    if 80 in opened or 443 in opened:
+        return "واجهة ويب — النوع غير مؤكد", 0.35, "واجهة ويب فقط"
+    return "جهاز غير محدد", 0.15, "بصمة غير كافية"
+
 def probe(ip: str) -> dict:
     opened = []
     for port in PORTS:
@@ -43,15 +81,9 @@ def probe(ip: str) -> dict:
         hostname = socket.gethostbyaddr(ip)[0]
     except (OSError, socket.herror):
         hostname = ""
-    kind = "جهاز شبكة / غير محدد"
-    if 8291 in opened or 8728 in opened or 8729 in opened: kind = "راوتر / MikroTik محتمل"
-    elif 554 in opened: kind = "كاميرا IP أو NVR محتمل"
-    elif 3389 in opened or 445 in opened: kind = "كمبيوتر أو سيرفر محتمل"
-    elif 9100 in opened: kind = "طابعة محتملة"
-    elif 5000 in opened or 5001 in opened: kind = "NAS / سيرفر محتمل"
-    elif 22 in opened and (80 in opened or 443 in opened): kind = "راوتر / سويتش / سيرفر مُدار"
-    elif 80 in opened or 443 in opened: kind = "واجهة إدارة ويب — نوع الجهاز غير مؤكد"
-    return {"ip": ip, "hostname": hostname, "mac": "", "open_ports": opened, "type": kind, "vendor": "يحتاج SNMP/API أو قاعدة OUI"}
+    return {"ip": ip, "hostname": hostname, "mac": "", "open_ports": opened,
+            "type": "بانتظار مطابقة البصمة", "vendor": "غير معروف",
+            "confidence": 0.0, "evidence": []}
 
 def discover(cidr: str) -> list[dict]:
     network = ipaddress.ip_network(cidr, strict=False)
@@ -71,6 +103,11 @@ def discover(cidr: str) -> list[dict]:
         results = list(pool.map(probe, alive))
     for item in results:
         item["mac"] = macs.get(item["ip"], "")
+        item["vendor"] = vendor_from_mac(item["mac"]) if item["mac"] else "MAC غير متاح"
+        item["type"], item["confidence"], evidence = classify(item["open_ports"], item["hostname"])
+        item["evidence"] = [evidence]
+        if item["vendor"] != "غير معروف من MAC" and item["mac"]:
+            item["evidence"].append("مطابقة بادئة MAC (OUI)")
     return results
 
 class Handler(BaseHTTPRequestHandler):
