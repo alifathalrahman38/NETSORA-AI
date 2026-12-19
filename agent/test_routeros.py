@@ -1,5 +1,5 @@
 import unittest
-from routeros import encode_length, encode_sentence, parse_sentence, READ_ONLY_COMMANDS, validate_router_host, validate_router_port, enrich_bridge_port_details
+from routeros import encode_length, encode_sentence, parse_sentence, READ_ONLY_COMMANDS, validate_router_host, validate_router_port, enrich_bridge_port_details, classify_neighbor_observation
 
 class RouterOSProtocolTests(unittest.TestCase):
     def test_private_lan_host_is_accepted(self):
@@ -54,6 +54,15 @@ class RouterOSProtocolTests(unittest.TestCase):
         self.assertEqual(enriched[0]["bridge_port_edge"], "yes")
         self.assertEqual(enriched[0]["bridge_port_role"], "designated-port")
 
+    def test_neighbor_classification_requires_explicit_vendor_evidence(self):
+        kind, confidence, evidence = classify_neighbor_observation(
+            "MikroTik", "RB3011UiAS", "school-core")
+        self.assertEqual(kind, "MikroTik / RouterOS")
+        self.assertGreaterEqual(confidence, 0.95)
+        self.assertIn("RB3011UiAS", evidence)
+        unknown, score, _ = classify_neighbor_observation("", "", "unknown")
+        self.assertEqual(score, 0.0)
+        self.assertIn("غير محدد", unknown)
     def test_allowlist_contains_only_print_commands(self):
         self.assertTrue(READ_ONLY_COMMANDS)
         self.assertTrue(all(command.endswith("/print") for command in READ_ONLY_COMMANDS))
