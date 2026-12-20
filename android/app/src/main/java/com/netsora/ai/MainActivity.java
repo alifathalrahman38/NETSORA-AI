@@ -204,12 +204,15 @@ public class MainActivity extends Activity {
                     if (alive) {
                         try {
                             JSONObject d = new JSONObject();
+                            String hostname = reverseName(ip);
+                            String type = classify(open, hostname);
                             d.put("ip", ip);
-                            d.put("hostname", reverseName(ip));
+                            d.put("hostname", hostname);
+                            d.put("name", hostname.isEmpty() ? friendlyDeviceName(type, ip) : hostname);
                             d.put("mac", arp.containsKey(ip) ? arp.get(ip) : "");
-                            d.put("mac_status", arp.containsKey(ip) ? "مستخرج من جدول الجيران" : "غير متاح من Android؛ يلزم مصدر الراوتر");
-                            d.put("vendor", "غير معروف — يلزم ARP/SNMP أو واجهة الشركة");
-                            d.put("type", classify(open, d.optString("hostname", "")));
+                            d.put("mac_status", arp.containsKey(ip) ? "مستخرج من جدول الجيران" : "Android حجب قراءة MAC؛ يلزم Agent أو ARP من الراوتر");
+                            d.put("vendor", arp.containsKey(ip) ? vendorFromMac(arp.get(ip)) : "غير متاح دون MAC");
+                            d.put("type", type);
                             d.put("confidence", open.length() > 0 ? 0.55 : 0.2);
                             d.put("open_ports", open);
                             JSONArray evidence = new JSONArray();
@@ -366,14 +369,23 @@ public class MainActivity extends Activity {
             return "MikroTik محتمل";
         if (has(ports, 9100) || has(ports, 631) || has(ports, 515) || containsAny(name, "printer", "print", "hp-"))
             return "طابعة محتملة";
-        if (has(ports, 3389) || has(ports, 445)) return "Windows / كمبيوتر محتمل";
+        if (has(ports, 3389) || has(ports, 445) || has(ports, 139)) return "Windows / كمبيوتر محتمل";
         if (containsAny(name, "unifi", "ubnt", "access-point", "ap-"))
             return "نقطة وصول Wi-Fi محتملة";
         if (has(ports, 5000) || has(ports, 5001)) return "NAS / جهاز تخزين محتمل";
+        if (has(ports, 5900)) return "كمبيوتر / إدارة عن بُعد محتمل";
+        if (has(ports, 1883) || has(ports, 8883)) return "جهاز إنترنت أشياء IoT محتمل";
         if (has(ports, 22) && (has(ports, 80) || has(ports, 443))) return "خادم / راوتر محتمل";
         if (has(ports, 80) || has(ports, 443) || has(ports, 8080) || has(ports, 8443))
-            return "واجهة ويب — نوع غير مؤكد";
+            return "جهاز بواجهة ويب — النوع غير مؤكد";
         return "جهاز شبكة — النوع غير مؤكد";
+    }
+
+    private String friendlyDeviceName(String type, String ip) {
+        if (type == null || type.isEmpty()) return "جهاز شبكة " + ip;
+        if (type.contains("محتمل")) return type.replace(" محتمل", "") + " · " + ip;
+        if (type.contains("غير مؤكد")) return "جهاز غير محدد · " + ip;
+        return type + " · " + ip;
     }
     private boolean containsAny(String value, String... hints) {
         for (String hint : hints) if (value.contains(hint)) return true;
