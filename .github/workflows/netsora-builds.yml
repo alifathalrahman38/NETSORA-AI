@@ -78,10 +78,17 @@ jobs:
           Copy-Item agent/start_packaged_windows.bat dist/NETSORA-Agent/start_windows.bat
           Copy-Item agent/check_agent_windows.bat dist/NETSORA-Agent/
           Copy-Item docs/WINDOWS_AGENT_SETUP.md dist/NETSORA-Agent/README-WINDOWS.md
-      - name: Upload Windows Agent
+      - name: Build Windows desktop launcher
+        run: pyinstaller --noconfirm --clean --onefile --windowed --name NETSORA-Desktop agent/netsora_desktop.py
+      - name: Include desktop launcher and safety guide
+        shell: pwsh
+        run: |
+          Copy-Item dist/NETSORA-Desktop.exe dist/NETSORA-Agent/NETSORA-Desktop.exe
+          Copy-Item docs/WINDOWS_AGENT_SETUP.md dist/NETSORA-Agent/README-WINDOWS.md
+      - name: Upload Windows Agent and Desktop
         uses: actions/upload-artifact@v4
         with:
-          name: NETSORA-AI-Windows-Agent
+          name: NETSORA-AI-Windows-Desktop
           path: dist/NETSORA-Agent/**
           if-no-files-found: error
           retention-days: 14
