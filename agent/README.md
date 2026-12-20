@@ -1,4 +1,4 @@
-# NETSORA AI — Local Agent 0.5.6 (MVP)
+# NETSORA AI — Local Agent 0.5.7 (MVP)
 
 This Python service is the trusted-LAN bridge used by the NETSORA AI dashboard. It is not a cloud relay and does not currently provide phone-to-school remote access.
 
@@ -74,7 +74,13 @@ Adapters should normalize supported device information into:
 Read-only access is the default. Any future write operation must display the proposed change and require explicit operator approval.
 
 
-## 0.5.6
+## 0.5.7
 - Hardened HTTP request framing and JSON object validation.
 - Added no-store and anti-sniff response headers.
 - Improved inventory identity safety for reused IP addresses and special-use ranges.
+
+
+## 0.5.7
+- Safe JSON inventory restore and CSV formula-injection protection in the dashboard.
+- Clear identity-collision warnings when a private IP is reused by a different MAC.
+- Continue inventory merge even when the browser cannot persist its source cache.
