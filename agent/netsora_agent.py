@@ -10,7 +10,8 @@ from unifi import UniFiClient, validate_controller_host
 from snmpv3 import SNMPv3Client, validate_snmp_target
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.5.4"
+VERSION = "0.5.5"
+AGENT_STARTED_AT = time.monotonic()
 ALLOWED_ORIGINS = {"https://alifathalrahman38.github.io", "http://localhost:8000", "http://127.0.0.1:8000"}
 ALLOWED_HOSTS = {"127.0.0.1:8765", "localhost:8765", "127.0.0.1", "localhost"}
 PORTS = (21, 22, 23, 53, 80, 81, 443, 445, 554, 515, 631, 3389, 4370, 5000, 5001, 8000, 8080, 8443, 8291, 8728, 8729, 9100, 37777, 34567)
@@ -107,8 +108,11 @@ def probe(ip: str) -> dict:
 
 def validate_network(cidr: str):
     network = ipaddress.ip_network(cidr, strict=False)
-    if not network.is_private or network.version != 4:
-        raise ValueError("يسمح فقط بنطاق IPv4 خاص داخل الشبكة المحلية.")
+    address = network.network_address
+    if (network.version != 4 or not network.is_private or address.is_loopback or
+            address.is_link_local or address.is_multicast or address.is_unspecified or
+            address.is_reserved):
+        raise ValueError("يسمح فقط بنطاق IPv4 خاص صالح داخل الشبكة المحلية، دون loopback أو link-local.")
     if network.prefixlen < 21:
         raise ValueError("للحماية، الحد الأقصى للفحص هو شبكة /21 واحدة (2046 عنواناً).")
     return network
@@ -119,7 +123,8 @@ def validate_monitor_targets(values) -> list[str]:
     targets = []
     for value in values:
         ip = ipaddress.ip_address(str(value))
-        if ip.version != 4 or not ip.is_private or ip.is_multicast or ip.is_loopback or ip.is_unspecified:
+        if (ip.version != 4 or not ip.is_private or ip.is_multicast or ip.is_loopback or
+                ip.is_link_local or ip.is_unspecified or ip.is_reserved):
             raise ValueError("تحديث الحالة يسمح فقط بعناوين IPv4 الخاصة للأجهزة المسجلة.")
         targets.append(str(ip))
     return list(dict.fromkeys(targets))
@@ -189,7 +194,12 @@ def capabilities_payload() -> dict:
             "mode": "read_only", "transport": "TLS/API-SSL", "credential_storage": "none"},
         "remote_access": {"enabled": False, "status": "not_configured",
             "reason": "No authenticated pairing, remote connector or cloud relay is implemented."},
-        "device_management": False
+        "device_management": False,
+        "limits": {"max_discovery_prefix": 21, "max_discovery_hosts": 2046,
+            "max_monitor_targets": 100, "max_inventory_sources": 12,
+            "max_rows_per_source": 2048},
+        "security": {"bind_address": "127.0.0.1", "remote_access": False,
+            "vendor_adapters": "read_only", "credential_storage": "none"}
     }
 
 def validate_agent_host(host: str) -> bool:
@@ -231,7 +241,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.host_allowed(): return
         if self.path == "/health":
-            return self.send_json(200, {"name": "NETSORA Local Agent", "version": VERSION, "status": "ready"})
+            return self.send_json(200, {"name": "NETSORA Local Agent", "version": VERSION,
+                "status": "ready", "uptime_seconds": max(0, int(time.monotonic() - AGENT_STARTED_AT))})
         if self.path == "/capabilities":
             return self.send_json(200, capabilities_payload())
         self.send_json(404, {"error": "Not found"})
