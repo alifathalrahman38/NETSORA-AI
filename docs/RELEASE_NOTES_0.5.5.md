@@ -1,4 +1,4 @@
-# NETSORA AI 0.5.5 — Release Notes
+# NETSORA AI 0.5.6 — Release Notes
 
 ## Dashboard and inventory
 - Moved the UDM-aligned inventory and topology styles into the document stylesheet so the browser applies them.
@@ -12,7 +12,7 @@
 - Added responsive layout rules for the five operations counters.
 
 ## Local Agent and safety
-- Agent and Android package version: 0.5.5 (Android versionCode 12).
+- Agent and Android package version: 0.5.5 (Android versionCode 13).
 - Health endpoint reports Agent uptime.
 - Capabilities endpoint reports bounded discovery, monitoring, and inventory limits.
 - Reject loopback and link-local ranges for discovery and monitoring, in addition to public and other invalid targets.
@@ -25,3 +25,10 @@
 
 ## Important
 A successful build does not certify the application against physical school equipment. RouterOS, UniFi, SNMPv3, NVR, and attendance-device integration still require a controlled field test using read-only credentials. The Windows desktop package is still a local launcher, not a fully embedded standalone management client. Android release signing and the Play Store AAB require a protected signing key and configured release secrets.
+
+
+## إضافات 0.5.6
+- تحسينات سجل الأجهزة: تصنيف وترتيب وتصفية متعددة، مع سجل تغييرات واحتفاظ بدرجة الثقة الأعلى.
+- حماية مطابقة الهوية عند إعادة استخدام عنوان IP مع MAC مختلف.
+- تحسينات حماية HTTP في Agent: منع التخزين المؤقت، رفض جسم JSON غير الكائني والتحقق من Content-Length.
+- تحسينات دورة حياة WebView على Android وتحديث جسر Android إلى 0.5.6.
