@@ -30,6 +30,22 @@ class DeviceRegistryEdgeCaseTests(unittest.TestCase):
         }, "snmpv3")
         self.assertEqual(item["mac"], "aa:bb:cc:dd:ee:ff")
 
+    def test_multicast_mac_is_not_used_as_device_identity(self):
+        for mac in ("01:00:5e:00:00:01", "33:33:00:00:00:01",
+                    "ff:ff:ff:ff:ff:ff", "00:00:00:00:00:00"):
+            with self.subTest(mac=mac):
+                row = normalize_observation(
+                    {"ip": "10.29.0.11", "mac": mac}, "routeros")
+                self.assertEqual(row["mac"], "")
+
+    def test_invalid_first_mac_alias_does_not_hide_later_valid_alias(self):
+        row = normalize_observation({
+            "ip": "10.29.0.12",
+            "mac": "01:00:5e:00:00:01",
+            "mac_address": "AA:BB:CC:DD:EE:12",
+        }, "snmpv3")
+        self.assertEqual(row["mac"], "aa:bb:cc:dd:ee:12")
+
     def test_invalid_mac_is_not_used_as_device_identity(self):
         item = normalize_observation({
             "ip": "10.29.0.10",
