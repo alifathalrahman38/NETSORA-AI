@@ -3,7 +3,7 @@
 Python 3.10+, standard library only. Binds to loopback; scans at most one /21.
 """
 from __future__ import annotations
-import concurrent.futures, ipaddress, json, platform, re, socket, subprocess, time
+import concurrent.futures, importlib.util, ipaddress, json, platform, re, socket, subprocess, time
 from routeros import RouterOSClient, validate_router_host, validate_router_port
 from device_registry import merge_observations
 from unifi import UniFiClient, validate_controller_host
@@ -180,7 +180,7 @@ def capabilities_payload() -> dict:
     """Advertise only capabilities that are implemented in this local Agent."""
     return {
         "discovery": ["icmp", "arp", "reverse_dns", "tcp_fingerprint"],
-        "snmp": {"available": True, "status": "optional_dependency", "version": "v3",
+        "snmp": {"available": importlib.util.find_spec("pysnmp") is not None, "status": "installed" if importlib.util.find_spec("pysnmp") is not None else "optional_dependency_missing", "version": "v3",
             "security": "authPriv", "mode": "read_only",
             "note": "Requires optional pysnmp>=7,<8; UDP/161; private IPv4 target only."},
         "unifi_api": {"available": True, "platforms": ["UniFi OS", "UDM", "UDM Pro"],
