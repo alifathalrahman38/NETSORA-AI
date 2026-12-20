@@ -47,7 +47,18 @@ OUI = {
     "3C:D9:2B": "HP", "00:50:56": "VMware", "00:15:5D": "Microsoft Hyper-V",
     "00:11:32": "Synology", "00:90:A9": "Axis", "00:40:8C": "Axis",
     "00:18:AE": "Hikvision", "C0:56:E3": "Hikvision",
-    "A4:14:37": "Dahua", "3C:EF:8C": "Dahua", "DC:A6:32": "Raspberry Pi"
+    "A4:14:37": "Dahua", "3C:EF:8C": "Dahua", "DC:A6:32": "Raspberry Pi",
+    "00:40:8C": "Axis", "AC:CC:8E": "Axis", "00:1D:C1": "Axis",
+    "44:19:B6": "Hikvision", "BC:AD:28": "Hikvision",
+    "80:7D:3A": "Hikvision", "C4:2F:90": "Hikvision",
+    "00:12:16": "Dahua", "E0:50:8B": "Dahua",
+    "00:1B:09": "Cisco", "00:25:84": "Cisco",
+    "00:1E:58": "D-Link", "1C:7E:E5": "D-Link",
+    "00:1B:2F": "Netgear", "20:E5:2A": "Netgear",
+    "00:13:49": "TP-Link", "EC:08:6B": "TP-Link",
+    "00:1D:AA": "Ubiquiti", "68:D7:9A": "Ubiquiti",
+    "00:26:CB": "Apple", "F0:9F:C2": "Ubiquiti",
+    "00:0A:F5": "Intel", "3C:52:82": "Intel"
 }
 def vendor_from_mac(mac: str) -> str:
     """Return a cautious OUI hint; randomized/local MACs cannot identify a vendor."""
