@@ -133,6 +133,11 @@ class SNMPv3Client:
             raise
         except Exception as exc:
             raise SNMPv3Error("SNMPv3 query failed; check PySNMP version, reachability and security settings.") from exc
+        # Expose evidence-based classification alongside raw identity so
+        # inventory consumers can show vendor, probable role and sysDescr model.
+        # Unknown identities intentionally keep an empty vendor.
+        classification = classify_snmp_identity(identity)
         return {"host": self.host, "version": "SNMPv3", "security_level": "authPriv",
-                "identity": identity, "interfaces": interfaces,
-                "read_only": True, "credential_storage": "none"}
+                "identity": identity, "classification": classification,
+                "interfaces": interfaces, "read_only": True,
+                "credential_storage": "none"}
