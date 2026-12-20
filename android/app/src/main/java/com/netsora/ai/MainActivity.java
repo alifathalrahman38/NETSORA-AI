@@ -8,6 +8,7 @@ import android.os.Looper;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import androidx.webkit.WebViewAssetLoader;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebResourceRequest;
@@ -42,7 +43,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 public class MainActivity extends Activity {
     private WebView webView;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
-    private static final String HOME = "https://alifathalrahman38.github.io/NETSORA-AI/";
+    private static final String HOME = "https://appassets.androidplatform.net/assets/netsora/index.html";
+    private WebViewAssetLoader assetLoader;
     private static final int[] PORTS = {80, 443, 22, 139, 445, 554, 8291, 9100, 3389, 5000, 5001, 515, 631, 8080, 8443, 4370, 37777, 8000, 34567, 8728, 8729};
 
     @Override public void onCreate(Bundle state) {
@@ -65,13 +67,19 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             settings.setSafeBrowsingEnabled(true);
         }
+        assetLoader = new WebViewAssetLoader.Builder()
+                .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
+                .build();
         webView.addJavascriptInterface(new NativeBridge(), "NetsoraNative");
         webView.setWebViewClient(new WebViewClient() {
+            @Override public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                return assetLoader.shouldInterceptRequest(request.getUrl());
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
                 if ("https".equals(uri.getScheme())
-                        && "alifathalrahman38.github.io".equals(uri.getHost())) return false;
-                // Never hand javascript:, file:, content: or other schemes to an external handler.
+                        && "appassets.androidplatform.net".equals(uri.getHost())) return false;
+                // Only ordinary web links may leave the app; never launch javascript:, file: or content:.
                 if ("https".equals(uri.getScheme()) || "http".equals(uri.getScheme())) {
                     try { startActivity(new Intent(Intent.ACTION_VIEW, uri)); }
                     catch (android.content.ActivityNotFoundException ignored) {}
