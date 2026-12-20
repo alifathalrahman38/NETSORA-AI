@@ -75,6 +75,26 @@ class RouterOSProtocolTests(unittest.TestCase):
         self.assertIn("/interface/bridge/port/print", READ_ONLY_COMMANDS)
 
 
+    def test_bridge_hosts_reject_group_and_placeholder_macs(self):
+        from routeros import merge_bridge_host_observations
+        rows = [
+            {"mac-address": "01:00:5e:00:00:01", "on-interface": "ether1"},
+            {"mac-address": "33:33:00:00:00:01", "on-interface": "ether2"},
+            {"mac-address": "00:00:00:00:00:00", "on-interface": "ether3"},
+            {"mac-address": "ff:ff:ff:ff:ff:ff", "on-interface": "ether4"},
+            {"mac-address": "not-a-mac", "on-interface": "ether5"},
+        ]
+        self.assertEqual(merge_bridge_host_observations([], rows), [])
+
+    def test_bridge_host_invalid_mac_does_not_enrich_device(self):
+        from routeros import merge_bridge_host_observations
+        devices = [{"ip": "10.29.0.30", "mac": "aa:bb:cc:dd:ee:30"}]
+        result = merge_bridge_host_observations(devices, [{
+            "mac-address": "01:00:5e:00:00:01", "on-interface": "ether9"
+        }])
+        self.assertEqual(len(result), 1)
+        self.assertNotIn("bridge_port", result[0])
+
     def test_bridge_hosts_create_mac_only_devices_without_arp_or_dhcp(self):
         from routeros import merge_bridge_host_observations
         devices = merge_bridge_host_observations([], [{
