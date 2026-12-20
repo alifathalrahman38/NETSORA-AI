@@ -45,15 +45,37 @@ def classify_snmp_identity(identity: dict) -> dict:
         ("Aruba", ("aruba", "hewlett packard enterprise")),
         ("TP-Link", ("tp-link", "tplink")),
         ("ZKTeco", ("zkteco",)),
+        ("Axis", ("axis communications", "axis network camera")),
+        ("Uniview", ("uniview", "unv")),
+        ("Hanwha Vision", ("hanwha", "wisenet")),
+        ("Bosch", ("bosch security",)),
+        ("Vivotek", ("vivotek",)),
+        ("Reolink", ("reolink",)),
+        ("Ruckus", ("ruckus",)),
+        ("Ruijie", ("ruijie", "rey ee")),
+        ("Cambium", ("cambium",)),
+        ("Grandstream", ("grandstream",)),
+        ("Fortinet", ("fortinet", "fortigate")),
+        ("Juniper", ("juniper",)),
+        ("Netgear", ("netgear",)),
+        ("Zyxel", ("zyxel",)),
+        ("D-Link", ("d-link", "dlink")),
     )
     vendor = next((label for label, terms in vendors
                    if any(term in evidence_text for term in terms)), "")
     role = "جهاز شبكة عبر SNMP"
-    if any(term in evidence_text for term in ("hikvision", "dahua")):
+    if any(term in evidence_text for term in (
+            "hikvision", "dahua", "axis", "uniview", "hanwha", "wisenet",
+            "bosch security", "vivotek", "reolink", "network video recorder")):
         role = "كاميرا أو NVR محتمل"
     elif "zkteco" in evidence_text:
         role = "جهاز حضور/بصمة محتمل"
-    elif vendor in ("MikroTik", "Ubiquiti", "Cisco", "Huawei", "Aruba", "TP-Link"):
+    elif any(term in evidence_text for term in (
+            "wireless access point", "wlan", "wifi", "wi-fi", "access point")):
+        role = "نقطة وصول Wi-Fi محتملة"
+    elif vendor in ("MikroTik", "Ubiquiti", "Cisco", "Huawei", "Aruba", "TP-Link",
+                    "Ruckus", "Ruijie", "Cambium", "Fortinet", "Juniper", "Netgear",
+                    "Zyxel", "D-Link"):
         role = "راوتر أو سويتش أو نقطة وصول"
     model = description[:160] if description else ""
     confidence = 0.85 if vendor else 0.55
