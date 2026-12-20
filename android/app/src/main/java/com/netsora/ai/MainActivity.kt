@@ -14,6 +14,7 @@ import org.json.JSONObject
 import java.net.InetAddress
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 class MainActivity : Activity() {
     private lateinit var web: WebView
@@ -115,7 +116,12 @@ class MainActivity : Activity() {
                             } catch (_: Exception) { null }
                         }
                     }
-                    futures.forEach { future -> try { future.get(15, TimeUnit.SECONDS)?.let { found.put(it) } } catch (_: Exception) {} }
+                    val completed = AtomicInteger(0)
+                    futures.forEach { future ->
+                        try { future.get(15, TimeUnit.SECONDS)?.let { found.put(it) } } catch (_: Exception) { }
+                        val done = completed.incrementAndGet()
+                        deliverProgress(done, count, cidr)
+                    }
                     deliver(JSONObject().put("scan_complete", true).put("cidr", cidr)
                         .put("scanned", count).put("devices", found)
                         .put("note", "اكتشاف أولي للأجهزة التي تستجيب للفحص؛ قد لا تظهر الأجهزة التي تحجب ICMP."))
@@ -129,6 +135,13 @@ class MainActivity : Activity() {
             runOnUiThread {
                 web.evaluateJavascript("window.onNativeDiscoveryResult && window.onNativeDiscoveryResult(" +
                     JSONObject.quote(result.toString()) + ")", null)
+            }
+        }
+
+        private fun deliverProgress(done: Int, total: Int, cidr: String) {
+            runOnUiThread {
+                web.evaluateJavascript("window.onNativeDiscoveryProgress && window.onNativeDiscoveryProgress(" +
+                    "$done, $total, " + JSONObject.quote(cidr) + ")", null)
             }
         }
 
