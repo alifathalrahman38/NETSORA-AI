@@ -38,6 +38,14 @@ class DeviceRegistryEdgeCaseTests(unittest.TestCase):
                     {"ip": "10.29.0.11", "mac": mac}, "routeros")
                 self.assertEqual(row["mac"], "")
 
+    def test_common_camel_case_and_hardware_mac_aliases(self):
+        for key in ("macAddress", "macaddr", "hwaddr", "hardware_address"):
+            with self.subTest(key=key):
+                row = normalize_observation({
+                    "ip": "10.29.0.13", key: "AA-BB-CC-DD-EE-13"
+                }, "adapter")
+                self.assertEqual(row["mac"], "aa:bb:cc:dd:ee:13")
+
     def test_invalid_first_mac_alias_does_not_hide_later_valid_alias(self):
         row = normalize_observation({
             "ip": "10.29.0.12",
