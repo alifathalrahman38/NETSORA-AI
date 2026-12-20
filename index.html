@@ -458,6 +458,11 @@ function canonicalAdapterAssets(payload,vendor,controllerHost){
   const target=mapped.find(x=>x.host===controllerHost)||mapped[0];
   if(target)target.ports=payload.inventory.interfaces;
  }
+ if(vendor==='MikroTik'){
+  const routerPorts=payload.port_inventory||payload.router?.port_inventory||[];
+  const target=mapped.find(x=>x.host===controllerHost)||mapped.find(x=>/راوتر|router/i.test((x.type||'')+' '+(x.name||'')));
+  if(target&&Array.isArray(routerPorts))target.ports=routerPorts;
+ }
  return mapped.filter(x=>x.host||x.mac);
 }
 function adapterAssets(payload,vendor,controllerHost){
@@ -474,7 +479,7 @@ function adapterAssets(payload,vendor,controllerHost){
  };
  if(router.identity||router.resource){
   const identity=(router.identity||[])[0]||{},resource=(router.resource||[])[0]||{},board=(router.routerboard||[])[0]||{};
-  put({ip:controllerHost,name:identity.name||'MikroTik',model:board.model||'',status:'متصل',vendor:'MikroTik'},'راوتر');
+  put({ip:controllerHost,name:identity.name||'MikroTik',model:board.model||'',status:'متصل',vendor:'MikroTik',ports:payload.port_inventory||router.port_inventory||[]},'راوتر');
   (router.devices||[]).forEach(d=>put({...d,name:d.hostname||d.ip,device_type:'غير محدد — يحتاج بصمة إضافية',model:d.interface||'',vendor:'غير محدد',status:(d.reachable?'ظاهر في ARP':'مسجل في DHCP')+(d.lease_status?' · DHCP: '+d.lease_status:'')},'جهاز متصل بالراوتر'));
  } else {
   if(vendor==='Ubiquiti UniFi'&&controllerHost)put({ip:controllerHost,name:'UniFi Controller',model:inv.platform||'UniFi OS',status:'متصل'},'وحدة تحكم');
