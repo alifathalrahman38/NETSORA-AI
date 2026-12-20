@@ -2,9 +2,9 @@
 
 ## Build configuration
 - Android application ID: `com.netsora.ai`
-- Version: `0.5.3` (`versionCode 10`)
+- Current project version: `0.5.8` (`versionCode 15`)
 - Minimum Android: API 23
-- Target Android: API 36 (required for new Play submissions from 31 August 2026)
+- Target Android: API 36
 - Play delivery format: signed Android App Bundle (`.aab`), not the debug APK.
 
 ## Signing — owner action required
@@ -16,7 +16,7 @@ The release workflow expects these GitHub Actions repository secrets:
 
 Keep a secure offline backup of the keystore and passwords. Never commit the keystore or passwords to the repository. If Play App Signing is used, this is the upload key, not Google's app-signing key. Do not replace an established upload key without following Google's reset process.
 
-After the secrets are configured, run **NETSORA Android and Windows Agent Builds** manually from GitHub Actions. The `android-play-bundle` job will produce `NETSORA-AI-Google-Play-AAB`.
+After the secrets are configured, run **NETSORA Android and Windows Agent Builds** manually from GitHub Actions. The `android-play-bundle` job will produce `NETSORA-AI-Google-Play-AAB`. The normal push build produces a debug APK only.
 
 ## Store listing and policy work still requiring owner confirmation
 - Create/verify the Google Play developer account and app listing.
