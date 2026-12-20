@@ -406,7 +406,7 @@ class Handler(BaseHTTPRequestHandler):
                 snmp_rows = [{
                     "ip": host, "hostname": ident.get("sysName", ""),
                     "vendor": classified["vendor"],
-                    "model": classified["model"] or ident.get("sysObjectID", ""),
+                    "model": classified["model"],
                     "platform": ident.get("sysDescr", ""),
                     "device_type": classified["device_type"], "source": "SNMPv3",
                     "confidence": classified["confidence"],
