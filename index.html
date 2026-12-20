@@ -243,7 +243,7 @@ section[id]{scroll-margin-top:90px}
 <p class="hint map-footnote">لن نرسم روابط بين الأجهزة إلا عند توفر بيانات فعلية من LLDP/MNDP أو Bridge؛ أما هذا العرض فيجمع الأجهزة حسب نوعها دون افتراض توصيلات غير مثبتة.</p>
 </div>
 <div class="panel ops-monitor"><div class="head"><h3>المراقبة والحالة</h3><span class="tag">آخر قراءة محفوظة</span></div>
-<div class="monitor-stats"><div><b id="monOnline">0</b><small>يرد على Ping</small></div><div><b id="monUnknown">0</b><small>لم يرد / لم يُفحص</small></div><div><b id="monTotal">0</b><small>إجمالي الأصول</small></div></div>
+<div class="monitor-stats"><div><b id="monitorMonOnline">0</b><small>يرد على Ping</small></div><div><b id="monUnknown">0</b><small>لم يرد / لم يُفحص</small></div><div><b id="monTotal">0</b><small>إجمالي الأصول</small></div></div>
 <div id="monitorFeed" class="monitor-feed"><div class="empty-state">لا توجد قراءات مراقبة بعد.</div></div>
 <button class="btn primary full-btn" id="homeRefresh">تحديث المراقبة</button>
 </div>
@@ -307,7 +307,7 @@ function renderHomeInsights(){
  const count=assets.length,online=assets.filter(x=>(x.pingStatus||'').startsWith('يرد')).length;
  const groups=new Map();assets.forEach(a=>{const type=a.type||'نوع غير محدد';if(!groups.has(type))groups.set(type,[]);groups.get(type).push(a)});
  document.getElementById('mapDeviceCount').textContent=count+' جهاز مرصود';
- document.getElementById('monOnline').textContent=online;document.getElementById('monUnknown').textContent=Math.max(0,count-online);document.getElementById('monTotal').textContent=count;
+ document.getElementById('monOnline').textContent=online;document.getElementById('monitorMonOnline').textContent=online;document.getElementById('monUnknown').textContent=Math.max(0,count-online);document.getElementById('monTotal').textContent=count;
  map.innerHTML='';
  if(!count)map.innerHTML='<div class="empty-state">لا توجد أجهزة بعد. ابدأ اكتشاف الشبكة لعرض أجهزتك هنا.</div>';
  else{
