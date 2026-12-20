@@ -10,7 +10,7 @@ from unifi import UniFiClient, validate_controller_host
 from snmpv3 import SNMPv3Client, validate_snmp_target
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.5.5"
+VERSION = "0.5.6"
 AGENT_STARTED_AT = time.monotonic()
 ALLOWED_ORIGINS = {"https://alifathalrahman38.github.io", "http://localhost:8000", "http://127.0.0.1:8000"}
 ALLOWED_HOSTS = {"127.0.0.1:8765", "localhost:8765", "127.0.0.1", "localhost"}
@@ -222,6 +222,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
         origin = self.headers.get("Origin", "")
         if origin in ALLOWED_ORIGINS:
             self.send_header("Access-Control-Allow-Origin", origin)
@@ -254,9 +257,21 @@ class Handler(BaseHTTPRequestHandler):
         if self.path not in ("/discover", "/monitor", "/routeros/inventory", "/unifi/inventory", "/snmpv3/inventory", "/inventory/merge"):
             return self.send_json(404, {"error": "Not found"})
         try:
-            size = int(self.headers.get("Content-Length", "0"))
-            if size > (1048576 if self.path == "/inventory/merge" else 8192): return self.send_json(413, {"error": "Request too large"})
-            data = json.loads(self.rfile.read(size) or b"{}")
+            raw_size = self.headers.get("Content-Length")
+            if raw_size is None:
+                return self.send_json(411, {"error": "Content-Length is required."})
+            size = int(raw_size)
+            limit = 1048576 if self.path == "/inventory/merge" else 8192
+            if size < 0:
+                return self.send_json(400, {"error": "Invalid Content-Length."})
+            if size > limit:
+                return self.send_json(413, {"error": "Request too large."})
+            raw_body = self.rfile.read(size)
+            if len(raw_body) != size:
+                return self.send_json(400, {"error": "Incomplete request body."})
+            data = json.loads(raw_body or b"{}")
+            if not isinstance(data, dict):
+                return self.send_json(400, {"error": "JSON request body must be an object."})
             if self.path == "/inventory/merge":
                 sources = data.get("sources")
                 if not isinstance(sources, dict) or len(sources) > 12:
@@ -406,8 +421,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(501, {"error": "SNMPv3 adapter is not available yet. Choose basic discovery; no SNMP credentials were used."})
             results = discover(str(data.get("cidr", "")))
             return self.send_json(200, {"devices": results, "count": len(results), "timestamp": int(time.time())})
-        except (ValueError, json.JSONDecodeError) as exc:
-            return self.send_json(400, {"error": str(exc)})
+        except (ValueError, json.JSONDecodeError, UnicodeDecodeError) as exc:
+            return self.send_json(400, {"error": str(exc) or "Invalid request body."})
         except Exception:
             return self.send_json(502, {"error": "Device connection/discovery failed. Verify the device API, trusted certificate or SNMPv3 settings, credentials and LAN reachability."})
     def log_message(self, *_):
