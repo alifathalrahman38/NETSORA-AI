@@ -96,42 +96,60 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String version() { return "0.5.9-android-native"; }
 
         @JavascriptInterface public String localNetworkCidr() {
-            // Prefer Android's actual active Wi-Fi network over interface-name guesses.
+            // Inspect every Android Wi-Fi network, not only the default route.
             try {
                 ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
                 if (cm != null) {
                     Network active = cm.getActiveNetwork();
-                    NetworkCapabilities caps = active == null ? null : cm.getNetworkCapabilities(active);
-                    LinkProperties links = active == null ? null : cm.getLinkProperties(active);
-                    if (caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) && links != null) {
-                        for (LinkAddress link : links.getLinkAddresses()) {
-                            if (!(link.getAddress() instanceof Inet4Address)) continue;
-                            String cidr = boundedPrivateCidr(link.getAddress().getHostAddress(), link.getPrefixLength());
+                    if (active != null) {
+                        NetworkCapabilities caps = cm.getNetworkCapabilities(active);
+                        if (caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
+                            String cidr = cidrFromLinkProperties(cm.getLinkProperties(active));
                             if (!cidr.isEmpty()) return cidr;
                         }
                     }
+                    for (Network network : cm.getAllNetworks()) {
+                        NetworkCapabilities caps = cm.getNetworkCapabilities(network);
+                        if (caps == null || !caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) continue;
+                        String cidr = cidrFromLinkProperties(cm.getLinkProperties(network));
+                        if (!cidr.isEmpty()) return cidr;
+                    }
                 }
             } catch (Exception ignored) {}
-            // Compatibility fallback for Android devices without usable active-network metadata.
+            // OEM Android builds use many interface names, not only wlan* or wifi*.
             try {
-                // Prefer Wi-Fi (wlan*) over mobile-data interfaces.
-                for (int pass = 0; pass < 2; pass++) {
-                    Enumeration<NetworkInterface> interfaces = NetworkInterface.getNetworkInterfaces();
+                Enumeration<NetworkInterface> interfaces = NetworkInterface.getNetworkInterfaces();
+                if (interfaces != null) {
+                    String fallback = "";
                     while (interfaces.hasMoreElements()) {
                         NetworkInterface ni = interfaces.nextElement();
                         if (!ni.isUp() || ni.isLoopback()) continue;
                         String ifName = ni.getName() == null ? "" : ni.getName().toLowerCase();
-                        boolean wifi = ifName.startsWith("wlan") || ifName.startsWith("wifi");
-                        if ((pass == 0 && !wifi) || (pass == 1 && wifi)) continue;
+                        boolean wifi = ifName.contains("wlan") || ifName.startsWith("wifi")
+                                || ifName.contains("swlan") || ifName.contains("p2p");
                         for (InterfaceAddress ia : ni.getInterfaceAddresses()) {
                             if (!(ia.getAddress() instanceof Inet4Address)) continue;
-                            String ip = ia.getAddress().getHostAddress();
-                            String cidr = boundedPrivateCidr(ip, ia.getNetworkPrefixLength());
-                            if (!cidr.isEmpty()) return cidr;
+                            String cidr = boundedPrivateCidr(ia.getAddress().getHostAddress(),
+                                    ia.getNetworkPrefixLength());
+                            if (cidr.isEmpty()) continue;
+                            if (wifi) return cidr;
+                            if (fallback.isEmpty()) fallback = cidr;
                         }
                     }
+                    if (!fallback.isEmpty()) return fallback;
                 }
             } catch (Exception ignored) {}
+            return "";
+        }
+
+        private String cidrFromLinkProperties(LinkProperties links) {
+            if (links == null) return "";
+            for (LinkAddress link : links.getLinkAddresses()) {
+                if (!(link.getAddress() instanceof Inet4Address)) continue;
+                String cidr = boundedPrivateCidr(link.getAddress().getHostAddress(),
+                        link.getPrefixLength());
+                if (!cidr.isEmpty()) return cidr;
+            }
             return "";
         }
 
