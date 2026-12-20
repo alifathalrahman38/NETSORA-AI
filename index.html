@@ -255,6 +255,7 @@ section[id]{scroll-margin-top:90px}
 .inventory-toolbar{display:grid;grid-template-columns:minmax(180px,2fr) repeat(3,minmax(130px,1fr)) auto;gap:8px;align-items:center}
 @media(max-width:900px){.inventory-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}.inventory-toolbar input{grid-column:1/-1}}
 @media(max-width:520px){.inventory-toolbar{grid-template-columns:1fr 1fr}.inventory-toolbar input{grid-column:1/-1}.inventory-toolbar .btn{width:100%}}
+.inventory-pager{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;padding:14px 4px;margin-top:8px;border-top:1px solid #203247}.inventory-pager span{color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}.inventory-pager .btn:disabled{opacity:.4;cursor:not-allowed}
 </style>
 </head>
 <body><main class="shell">
@@ -328,7 +329,7 @@ section[id]{scroll-margin-top:90px}
 <footer class="bottom">NETSORA AI · Vendor-Neutral Network Operations · 2026 · <a href="./privacy.html" style="color:#6bd8ff">سياسة الخصوصية</a></footer>
 </main>
 <script>
-const KEY='netsora_assets_v2',AGENT='http://127.0.0.1:8765',SOURCE_KEY='netsora_inventory_sources_v1';let lastDiscovered=[];
+const KEY='netsora_assets_v2',AGENT='http://127.0.0.1:8765',SOURCE_KEY='netsora_inventory_sources_v1';let lastDiscovered=[],inventoryPage=1;const INVENTORY_PAGE_SIZE=50;
 let previousTrafficSample=null,latestTrafficRates=null,latestPortRates={};
 const PORT_LIMITS_KEY='netsora_port_limits_v1',PORT_ALERTS_KEY='netsora_port_alerts_v1';
 function readPortLimits(){try{return JSON.parse(localStorage.getItem(PORT_LIMITS_KEY)||'{}')}catch{return {}}}
@@ -484,10 +485,10 @@ function adapterAssets(payload,vendor,controllerHost){
 function setAssets(a){if(!Array.isArray(a))return;try{localStorage.setItem(KEY,JSON.stringify(a))}catch(e){alert('تعذر حفظ سجل الأجهزة محلياً. قد تكون مساحة التخزين ممتلئة.');return}renderAssets();renderHomeInsights();renderNetworkOpsCenter(a)}
 function showTab(id){['home','inventory','discovery','diagnostics','security'].forEach(x=>document.getElementById(x).classList.toggle('hidden',x!==id));document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===id))}
 document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
-document.getElementById('assetSearch').addEventListener('input',renderAssets);
-document.getElementById('assetStatusFilter')?.addEventListener('change',renderAssets);
-document.getElementById('assetTypeFilter')?.addEventListener('change',renderAssets);
-document.getElementById('assetSortFilter')?.addEventListener('change',renderAssets);
+document.getElementById('assetSearch').addEventListener('input',()=>{inventoryPage=1;renderAssets()});
+document.getElementById('assetStatusFilter')?.addEventListener('change',()=>{inventoryPage=1;renderAssets()});
+document.getElementById('assetTypeFilter')?.addEventListener('change',()=>{inventoryPage=1;renderAssets()});
+document.getElementById('assetSortFilter')?.addEventListener('change',()=>{inventoryPage=1;renderAssets()});
 document.getElementById('assetResetFilters')?.addEventListener('click',()=>{['assetSearch','assetStatusFilter','assetTypeFilter','assetSortFilter'].forEach(id=>{const el=document.getElementById(id);if(el)el.value=id==='assetSearch'?'':id==='assetStatusFilter'||id==='assetTypeFilter'?'all':'recent'});renderAssets()});
 function renderAssets(){
  const all=getAssets(),box=document.getElementById('assetList'),q=(document.getElementById('assetSearch')?.value||'').trim().toLowerCase(),filter=document.getElementById('assetStatusFilter')?.value||'all',typeFilter=document.getElementById('assetTypeFilter')?.value||'all',sort=document.getElementById('assetSortFilter')?.value||'recent';
@@ -499,7 +500,8 @@ function renderAssets(){
  const a=all.map((r,i)=>({r,i})).filter(({r})=>{const onlineNow=(r.pingStatus||'').startsWith('يرد'),hasCheck=!!r.pingStatus;const statusMatch=filter==='all'||(filter==='online'&&onlineNow)||(filter==='offline'&&hasCheck&&!onlineNow)||(filter==='unknown'&&!hasCheck)||(filter==='conflicts'&&((r.conflicts||[]).length>0||!!r.identityWarning));const typeMatch=typeFilter==='all'||category(r)===typeFilter;const searchMatch=!q||[r.name,r.host,r.mac,r.vendor,r.type,r.model,r.serial,r.site,r.status,r.platform,r.version,r.interface,r.bridge,r.vlan,r.protocol,r.source,(r.sources||[]).join(' ')].some(v=>String(v||'').toLowerCase().includes(q));return statusMatch&&typeMatch&&searchMatch});
  a.sort((x,y)=>sort==='name'?String(x.r.name||x.r.host||'').localeCompare(String(y.r.name||y.r.host||''),'ar'):sort==='oldest'?String(x.r.lastSeen||x.r.firstSeen||'').localeCompare(String(y.r.lastSeen||y.r.firstSeen||'')):sort==='confidence'?Number(y.r.confidence||0)-Number(x.r.confidence||0):String(y.r.lastSeen||y.r.firstSeen||'').localeCompare(String(x.r.lastSeen||x.r.firstSeen||'')));
  if(!a.length){box.innerHTML='<p class="hint">لا توجد أجهزة تطابق عبارة البحث.</p>';return}
- a.forEach(({r,i})=>{
+ const totalPages=Math.max(1,Math.ceil(a.length/INVENTORY_PAGE_SIZE));inventoryPage=Math.min(Math.max(1,inventoryPage),totalPages);const pageRows=a.slice((inventoryPage-1)*INVENTORY_PAGE_SIZE,inventoryPage*INVENTORY_PAGE_SIZE);
+ pageRows.forEach(({r,i})=>{
   const el=document.createElement('div');el.className='device';
   const left=document.createElement('div');left.style.flex='1';left.style.minWidth='0';
   const title=document.createElement('b');title.textContent=(r.name||'جهاز شبكة')+' · '+(r.host||r.mac||'عنوان غير متاح');
@@ -521,6 +523,7 @@ function renderAssets(){
   const del=document.createElement('button');del.className='btn';del.textContent='حذف';del.setAttribute('aria-label','حذف '+(r.name||r.host||'الجهاز'));del.addEventListener('click',()=>{if(!confirm('تأكيد حذف '+(r.name||r.host||'هذا الجهاز')+' من سجل NETSORA المحلي؟'))return;const x=getAssets();x.splice(i,1);setAssets(x)});
   actions.append(more,del);el.append(left,actions);box.append(el);
  });
+ if(totalPages>1){const pager=document.createElement('div');pager.className='inventory-pager';const prev=document.createElement('button');prev.type='button';prev.className='btn';prev.textContent='السابق';prev.disabled=inventoryPage===1;prev.addEventListener('click',()=>{inventoryPage--;renderAssets()});const label=document.createElement('span');label.textContent='صفحة '+inventoryPage+' من '+totalPages+' · '+a.length+' جهاز';const next=document.createElement('button');next.type='button';next.className='btn';next.textContent='التالي';next.disabled=inventoryPage===totalPages;next.addEventListener('click',()=>{inventoryPage++;renderAssets()});pager.append(prev,label,next);box.append(pager)}
 }
 document.getElementById('homeRefresh').addEventListener('click',()=>document.getElementById('refreshStatuses').click());
 document.getElementById('refreshStatuses').addEventListener('click',async()=>{
