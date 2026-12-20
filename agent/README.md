@@ -51,6 +51,7 @@ python -m pip install -r requirements-snmpv3.txt
 
 - `GET /health` — local Agent health and version.
 - `GET /capabilities` — reports implemented adapters and explicitly reports remote access as unavailable.
+- `POST /profiles/validate` — validates a school/company deployment profile (private IPv4 CIDRs, adapter IDs, departments/VLANs) in memory; it does not persist profiles or accept credentials.
 - `POST /discover` — local subnet discovery, maximum one `/21`.
 - `POST /monitor` — bounded ICMP status checks for 1–100 private IPv4 targets.
 - `POST /routeros/inventory` — read-only RouterOS inventory; request includes `host`, `username`, `password`, and optional `port` (default 8729).
@@ -120,3 +121,6 @@ The framework in `adapter_framework.py` separates:
 New integrations should register a unique adapter ID, vendor/category coverage, transport, capability list, read-only mode, and required credential field names. Execution is injected by trusted application code; network responses cannot name or dynamically import Python modules. Credentials are request-scoped, are never persisted by this framework, and must not be logged. This release rejects write-capable adapters.
 
 A school or company can therefore have a deployment profile containing any combination of router/firewall, switching, Wi-Fi, camera/NVR, server/virtualization, storage, attendance, printer and UPS devices. The framework advertises which connectors are actually implemented; unsupported vendor APIs remain clearly marked as capability profiles until a tested connector is added.
+
+
+Example deployment profiles can select different adapter combinations and department VLANs per site. The current endpoint validates a profile only; persistent multi-site profile storage and UI management are future work.
