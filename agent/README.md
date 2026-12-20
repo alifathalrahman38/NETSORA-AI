@@ -6,13 +6,15 @@ This Python service is the trusted-LAN bridge used by the NETSORA AI dashboard. 
 
 - Runs on a computer inside the network and binds to `127.0.0.1:8765` only.
 - Discovers private IPv4 networks up to one `/21` (2,046 usable addresses) using ICMP, the local ARP cache, reverse DNS, and conservative TCP probes; loopback and link-local ranges are rejected.
+- Adds vendor-neutral ONVIF WS-Discovery and SSDP multicast probes during LAN discovery. ONVIF camera/NVR model or scope strings and management endpoint hints are recorded when devices announce them; multicast can be blocked by VLANs, Wi-Fi client isolation, firewalls, or device settings.
+- Expands SNMP identity hints for common video and Wi-Fi/network vendors (including Axis, Hikvision, Dahua, Uniview, Hanwha, Reolink, Ruckus, Ruijie, Cambium, Fortinet, Juniper, Netgear and Zyxel). MAC OUI is only a manufacturer hint, not a guaranteed exact model.
 - Reports IP, hostname, MAC when available, open ports, tentative device type/vendor, confidence, and evidence. Fingerprint/attendance and NVR classifications are clues, not guaranteed identification.
 - Normalizes device MAC identities conservatively: accepts individual unicast addresses, skips multicast/group, all-zero, broadcast, and malformed values, and continues to later adapter aliases when an earlier MAC field is invalid.
 - RouterOS bridge-host enrichment applies the same unicast-MAC checks before creating or enriching an inventory record; invalid bridge entries are ignored rather than displayed as devices.
 - Provides bounded ICMP monitoring for 1–100 previously registered private IPv4 addresses through `POST /monitor`.
 - Provides read-only RouterOS API-SSL inventory through `POST /routeros/inventory`, targeting private IPv4 addresses on TCP/8729. The adapter allowlists print-only commands and supports RouterOS 6.49 and 7. It combines ARP and DHCP leases with RouterOS neighbor discovery (MNDP/LLDP) and bridge forwarding-table observations to enrich device identity and switch-port/VLAN hints where the router exposes them.
 - Provides read-only UniFi OS/UDM inventory through `POST /unifi/inventory`, using verified HTTPS.
-- Provides read-only SNMPv3 authPriv inventory through `POST /snmpv3/inventory`, using the optional PySNMP 7 dependency and bounded IF-MIB interface reads. Standard interface-table OIDs are grouped into readable port records (name, type, MTU, speed, MAC, administrative/operational state, and octet counters); an enterprise OID is never mislabeled as a hardware model.
+- Provides read-only SNMPv3 authPriv inventory through `POST /snmpv3/inventory`, using the optional PySNMP 7 dependency and bounded IF-MIB interface reads. SNMP sysDescr/sysName and enterprise identities are used only as evidence; opaque OIDs are not converted into invented vendor/model values. Standard interface-table OIDs are grouped into readable port records (name, type, MTU, speed, MAC, administrative/operational state, and octet counters); an enterprise OID is never mislabeled as a hardware model.
 - Provides a canonical cross-source registry through `POST /inventory/merge`. Submit observations grouped under source names (for example `routeros`, `unifi`, `snmpv3`, `local_discovery`); it deduplicates by normalized MAC first and private IPv4 second, retains source records, and reports conflicting identity fields for review. It does not itself connect to those adapters.
 - Checks request Host headers and browser Origin headers as additional local-service protections.
 - Reports Agent uptime and explicit discovery/monitoring limits through `/health` and `/capabilities`.
@@ -94,3 +96,8 @@ Read-only access is the default. Any future write operation must display the pro
 - Clarified that monitoring uses ICMP and that missing ping replies do not prove a device is offline.
 - Added baseline and subsequent online/offline state-transition history in the dashboard; the Agent remains loopback-only and vendor integrations remain read-only.
 - Release-readiness checks are static safeguards and do not replace physical-network validation.
+
+
+## Vendor-neutral camera and Wi-Fi discovery
+
+Automatic discovery is evidence-based, not a promise to support every hardware model. ONVIF-compatible cameras/NVRs can announce themselves using WS-Discovery; SSDP devices may expose server, USN and location hints. SNMPv3 can reveal vendor, sysDescr/model text and interface data when enabled with authorized credentials. MAC OUI and TCP service fingerprints provide weaker clues. Wi-Fi AP/controller identification is best-effort unless the vendor exposes standard SNMP/LLDP/SSDP or a supported authenticated management API. Per-vendor controller APIs require separate adapters, credentials and model/firmware validation; the existing UniFi adapter is the only controller API currently implemented. Client counts and NVR channel status must not be inferred from device presence alone.
