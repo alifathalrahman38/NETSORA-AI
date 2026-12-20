@@ -33,6 +33,8 @@ checks = {
     "printer device filter": '<option value="printer">' in html,
     "source row bound": ".slice(0,5000)" in html,
     "inventory pagination": "INVENTORY_PAGE_SIZE=50" in html and "pageRows=a.slice(" in html,
+    "topology progressive expansion": "MAP_GROUP_PAGE_SIZE=12" in html and "mapGroupVisible[key]=visible+MAP_GROUP_PAGE_SIZE" in html,
+    "topology expansion controls": "topology-load-more" in html and "عرض المزيد" in html,
     "pager navigation": "inventory-pager" in html and "inventoryPage++" in html,
     "source cache failure handled": "source cache could not be persisted" in html,
     "PWA service worker registration": "navigator.serviceWorker.register('./sw.js')" in html,
