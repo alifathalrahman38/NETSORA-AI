@@ -19,6 +19,7 @@ import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.LinkProperties;
 import android.net.LinkAddress;
+import android.net.wifi.WifiManager;
 import android.view.ViewGroup;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -139,7 +140,34 @@ public class MainActivity extends Activity {
                     if (!fallback.isEmpty()) return fallback;
                 }
             } catch (Exception ignored) {}
+            // Last-resort fallback for Android/OEM builds where LinkProperties
+            // does not expose the Wi-Fi interface address to the app.
+            try {
+                WifiManager wifi = (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
+                if (wifi != null) {
+                    android.net.DhcpInfo dhcp = wifi.getDhcpInfo();
+                    if (dhcp != null && dhcp.ipAddress != 0 && dhcp.netmask != 0) {
+                        String ip = littleEndianIp(dhcp.ipAddress);
+                        int prefix = prefixFromLittleEndianMask(dhcp.netmask);
+                        String cidr = boundedPrivateCidr(ip, prefix);
+                        if (!cidr.isEmpty()) return cidr;
+                    }
+                }
+            } catch (Exception ignored) {}
             return "";
+        }
+
+        private String littleEndianIp(int value) {
+            return (value & 255) + "." + ((value >> 8) & 255) + "."
+                    + ((value >> 16) & 255) + "." + ((value >> 24) & 255);
+        }
+
+        private int prefixFromLittleEndianMask(int mask) {
+            long m = ((long)(mask & 255) << 24) | ((long)((mask >> 8) & 255) << 16)
+                    | ((long)((mask >> 16) & 255) << 8) | ((long)((mask >> 24) & 255));
+            int prefix = Long.bitCount(m);
+            long expected = prefix == 0 ? 0 : (0xffffffffL << (32 - prefix)) & 0xffffffffL;
+            return m == expected ? prefix : -1;
         }
 
         private String cidrFromLinkProperties(LinkProperties links) {
@@ -165,7 +193,7 @@ public class MainActivity extends Activity {
 
     private static String boundedPrivateCidr(String ip, int prefix) {
         // Keep automatic scans bounded to at most 2046 usable hosts.
-        if (prefix < 21 || prefix > 24) return "";
+        if (prefix < 21 || prefix > 30) return "";
         try {
             long address = ipToLong(ip);
             long mask = (0xffffffffL << (32 - prefix)) & 0xffffffffL;
@@ -194,8 +222,8 @@ public class MainActivity extends Activity {
     }
 
     private long[] validateCidr(String cidr) throws Exception {
-        if (cidr == null || !cidr.matches("\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}/(?:21|22|23|24)"))
-            throw new Exception("أدخل شبكة خاصة بصيغة /21 أو /22 أو /23 أو /24. الحد الأقصى 2046 عنواناً.");
+        if (cidr == null || !cidr.matches("\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}/(?:2[1-9]|30)"))
+            throw new Exception("نطاق الشبكة غير مدعوم. يجب أن يكون /21 إلى /30 حتى لا يتجاوز الفحص 2046 عنواناً.");
         String[] parts = cidr.split("/");
         long address = ipToLong(parts[0]);
         int prefix = Integer.parseInt(parts[1]);
