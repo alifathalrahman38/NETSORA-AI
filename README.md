@@ -4,8 +4,8 @@
 
 ## Current release
 
-- Dashboard / Agent: **0.5.7**
-- Android: **0.5.7** (versionCode 14)
+- Dashboard / Agent: **0.5.8**
+- Android: **0.5.8** (versionCode 15)
 - Local Agent listen address: 127.0.0.1:8765
 - Remote access: **disabled**
 - Vendor adapters: **read-only**
@@ -58,14 +58,14 @@ Health and capability endpoints:
 - Export the local inventory as JSON or CSV from the dashboard.
 - Restore a JSON backup from the dashboard; restore validates the file and merges records without deleting existing entries.
 - CSV exports neutralize common spreadsheet formula prefixes.
-- The topology view expands each device category in batches of 12, avoiding a large initial render while keeping the full inventory reachable.
+- The topology view expands each device category in batches of 12, avoiding a large initial render while keeping the full inventory reachable. Device monitoring runs in batches of 100 (the Agent's per-request safety limit), up to 2,046 registered IPv4 addresses; progress is shown and successful earlier batches are retained if a later batch fails.
 - Browser inventory and credentials are not synchronized to GitHub.
 
 ## Safety boundaries
 
 - Agent binds to loopback only.
 - Discovery is limited to one private IPv4 /21 or smaller.
-- Monitoring accepts up to 100 private IPv4 targets per request.
+- Monitoring API accepts up to 100 private IPv4 targets per request; the dashboard processes up to 2,046 registered addresses in sequential batches of 100.
 - RouterOS, UniFi and SNMP adapters expose read-only inventory operations.
 - Credentials are held in memory for a request/session and are not persisted by these adapters.
 - No internet-facing listener, remote relay, or authenticated remote pairing is implemented.
