@@ -80,7 +80,7 @@ section[id]{scroll-margin-top:90px}
 .map-inspector{margin-top:12px;padding:14px;border:1px solid #31516b;border-radius:14px;background:#081624}.map-inspector h4{margin:0 0 10px;font-size:13px;color:#67d9ff}.inspector-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.inspector-field{padding:9px;border-radius:9px;background:#102338;min-width:0}.inspector-field small{display:block;color:#8da4bd;font-size:9px;margin-bottom:5px}.inspector-field b{display:block;font-size:11px;overflow-wrap:anywhere;direction:auto}.inspector-empty{color:#91a8c0;font-size:11px;line-height:1.8}
 @media(max-width:760px){.inspector-grid{grid-template-columns:1fr 1fr}}
 
-/* NETSORA 0.5.3 — UniFi-inspired network operations console */
+/* NETSORA 0.5.7 — UniFi-inspired network operations console */
 :root{--bg:#0b0d10;--p:#15191f;--line:#2a3038;--muted:#929ba7;--txt:#f3f5f7;--cyan:#56b8e8;--green:#39c98a;--violet:#8177ed}
 body{background:#0b0d10;color:#f3f5f7;font-family:Inter,Tahoma,Arial,sans-serif}
 .shell{max-width:none;margin:0 0 0 0;padding:0 28px 36px 260px}
@@ -200,7 +200,7 @@ section[id]{scroll-margin-top:90px}
     text-align:right;
   }
   .nav:after {
-    content:"NETWORK INTELLIGENCE  •  0.5.3";
+    content:"NETWORK INTELLIGENCE  •  0.5.7";
     display:block;
     margin:auto 7px 0;
     padding:16px 8px 5px;
@@ -287,7 +287,7 @@ section[id]{scroll-margin-top:90px}
 <div class="analytics-kpi" style="margin-top:18px"><span>مصادر الاكتشاف</span><b id="analyticsSourceCount">0 مصدر</b></div><div id="sourceAnalytics" class="source-chips"><span class="hint">لا توجد مصادر مسجلة.</span></div>
 </div></section>
 <section class="panel" style="margin-top:14px"><div class="head"><h3>مركز عمليات الشبكة</h3><span class="tag">ملخص موحد</span></div><div id="networkOpsCenter"><div class="empty-state">بانتظار بيانات الأجهزة.</div></div></section>
-<section class="home-bottom-grid" aria-label="ملخص الشبكة"><div class="panel home-recent"><div class="head"><h3>أحدث الأجهزة المرصودة</h3><button class="btn" onclick="showTab('inventory')">عرض الكل ←</button></div><div id="homeRecentDevices" class="home-list"><div class="empty-state">تظهر الأجهزة بعد الاكتشاف.</div></div></div><div class="panel home-alerts"><div class="head"><h3>التنبيهات الأخيرة</h3><span class="tag" id="homeAlertCount">0 تنبيه</span></div><div id="homeAlerts" class="home-list"><div class="empty-state">لا توجد تنبيهات مسجلة.</div></div></div><div class="panel home-traffic"><div class="head"><h3>استهلاك الشبكة</h3><span class="tag" id="trafficSourceTag">بانتظار القياس</span></div><div class="traffic-kpis"><div><small>تنزيل</small><b id="trafficRx">—</b></div><div><small>رفع</small><b id="trafficTx">—</b></div></div><div class="traffic-empty" id="trafficNote">تظهر سرعة التحميل والرفع عند توفر عدادات الواجهات من SNMP أو RouterOS أو UniFi.</div><div class="traffic-meter"><span id="trafficRxBar"></span><span id="trafficTxBar"></span></div><div class="traffic-chart-legend"><span><i></i> تنزيل</span><span><i></i> رفع</span></div><div id="trafficHistoryChart" class="traffic-history-chart"></div></div><div class="panel home-actions"><div class="head"><h3>التحكم السريع</h3></div><div class="actions"><button class="btn primary" onclick="showTab('discovery')">اكتشاف الأجهزة</button><button class="btn" onclick="showTab('inventory')">إدارة الأجهزة</button><button class="btn" onclick="showTab('diagnostics')">التشخيص</button><button class="btn" id="exportBtn">تصدير JSON</button><button class="btn" id="exportCsvBtn">تصدير CSV</button></div><div class="log" id="homeLog">لم يبدأ أي فحص للشبكة.</div></div></section>
+<section class="home-bottom-grid" aria-label="ملخص الشبكة"><div class="panel home-recent"><div class="head"><h3>أحدث الأجهزة المرصودة</h3><button class="btn" onclick="showTab('inventory')">عرض الكل ←</button></div><div id="homeRecentDevices" class="home-list"><div class="empty-state">تظهر الأجهزة بعد الاكتشاف.</div></div></div><div class="panel home-alerts"><div class="head"><h3>التنبيهات الأخيرة</h3><span class="tag" id="homeAlertCount">0 تنبيه</span></div><div id="homeAlerts" class="home-list"><div class="empty-state">لا توجد تنبيهات مسجلة.</div></div></div><div class="panel home-traffic"><div class="head"><h3>استهلاك الشبكة</h3><span class="tag" id="trafficSourceTag">بانتظار القياس</span></div><div class="traffic-kpis"><div><small>تنزيل</small><b id="trafficRx">—</b></div><div><small>رفع</small><b id="trafficTx">—</b></div></div><div class="traffic-empty" id="trafficNote">تظهر سرعة التحميل والرفع عند توفر عدادات الواجهات من SNMP أو RouterOS أو UniFi.</div><div class="traffic-meter"><span id="trafficRxBar"></span><span id="trafficTxBar"></span></div><div class="traffic-chart-legend"><span><i></i> تنزيل</span><span><i></i> رفع</span></div><div id="trafficHistoryChart" class="traffic-history-chart"></div></div><div class="panel home-actions"><div class="head"><h3>التحكم السريع</h3></div><div class="actions"><button class="btn primary" onclick="showTab('discovery')">اكتشاف الأجهزة</button><button class="btn" onclick="showTab('inventory')">إدارة الأجهزة</button><button class="btn" onclick="showTab('diagnostics')">التشخيص</button><button class="btn" id="exportBtn">تصدير JSON</button><button class="btn" id="exportCsvBtn">تصدير CSV</button><button class="btn" id="importAssetsBtn" type="button">استيراد نسخة JSON</button><input id="importAssetsFile" type="file" accept="application/json,.json" hidden></div><div class="log" id="homeLog">لم يبدأ أي فحص للشبكة.</div></div></section>
 </section>
 <section id="inventory" class="hidden"><div class="panel"><div class="head"><h3>سجل أجهزة الشبكة</h3><span class="tag">متعدد الشركات والأنواع</span></div><div class="formgrid">
 <div><label for="assetName">اسم الجهاز / الموقع</label><input class="field" id="assetName" placeholder="مثال: راوتر الإدارة الرئيسي"></div>
@@ -343,8 +343,8 @@ function readTrafficHistory(){try{const rows=JSON.parse(localStorage.getItem(TRA
 let trafficHistory=readTrafficHistory();
 function saveTrafficRate(rate){if(!rate||![rate.at,rate.rxMbps,rate.txMbps].every(x=>Number.isFinite(Number(x)))||Number(rate.rxMbps)<0||Number(rate.txMbps)<0)return;trafficHistory.push({at:Number(rate.at),rx:Number(rate.rxMbps),tx:Number(rate.txMbps)});trafficHistory=trafficHistory.slice(-48);try{localStorage.setItem(TRAFFIC_HISTORY_KEY,JSON.stringify(trafficHistory))}catch{}}
 function renderTrafficHistory(){const host=document.getElementById('trafficHistoryChart');if(!host)return;if(!trafficHistory.length){host.innerHTML='<div class="traffic-chart-empty">سيظهر سجل السرعة هنا بعد أول قياس ناجح.</div>';return}const W=640,H=150,P=12,max=Math.max(1,...trafficHistory.flatMap(x=>[x.rx,x.tx]));const points=k=>trafficHistory.map((x,i)=>{const px=P+(trafficHistory.length<2?0:i*(W-2*P)/(trafficHistory.length-1));const py=H-P-Math.max(0,x[k])/max*(H-2*P);return px.toFixed(1)+','+py.toFixed(1)}).join(' ');host.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="سجل سرعة التنزيل والرفع" preserveAspectRatio="none"><path d="M12 40 H628 M12 78 H628 M12 116 H628" stroke="#29445b" stroke-width="1" fill="none"/><polyline points="'+points('rx')+'" fill="none" stroke="#18d9a5" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><polyline points="'+points('tx')+'" fill="none" stroke="#9a6bff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="traffic-chart-foot"><span>أحدث '+trafficHistory.length+' قراءة</span><span>'+new Date(trafficHistory[trafficHistory.length-1].at*1000).toLocaleTimeString('ar-SA')+'</span></div>'}
-function readInventorySources(){try{return JSON.parse(localStorage.getItem(SOURCE_KEY)||'{}')}catch{return {}}}
-async function syncUnifiedInventory(source,rows){const sources=readInventorySources();sources[source]=rows.map(x=>({...x,ip:x.ip||x.host||x.address||'',mac:x.mac||x['mac-address']||''}));localStorage.setItem(SOURCE_KEY,JSON.stringify(sources));const merged=await agentRequest('/inventory/merge',{method:'POST',timeoutMs:20000,body:JSON.stringify({sources})});const assets=(merged.devices||[]).map(d=>({name:d.hostname||d.model||d.role||'جهاز مكتشف',host:d.ip||'',mac:d.mac||'',vendor:d.vendor||'غير معروف',type:d.role||'غير محدد',protocol:(d.sources||[]).join(' + '),site:'غير محدد',model:d.model||'',serial:d.serial||'',status:d.status||'تم رصده',confidence:d.confidence||0,evidence:d.evidence||[],source:(d.sources||[]).join(' + '),sources:d.sources||[],conflicts:d.conflicts||[],registryId:d.id,platform:d.platform||'',version:d.version||'',interface:d.interface||'',bridge:d.bridge||'',bridgePort:d.bridge_port||'',vlan:d.vlan_id??d.vlan??'',kind:'سجل موحد'})).filter(x=>x.host||x.mac);mergeAssets(assets);return merged;}
+function readInventorySources(){try{const value=JSON.parse(localStorage.getItem(SOURCE_KEY)||'{}');return value&&typeof value==='object'&&!Array.isArray(value)?value:{}}catch{return {}}}
+async function syncUnifiedInventory(source,rows){const sources=readInventorySources();sources[source]=(Array.isArray(rows)?rows:[]).filter(x=>x&&typeof x==='object'&&!Array.isArray(x)).slice(0,5000).map(x=>({...x,ip:x.ip||x.host||x.address||'',mac:x.mac||x['mac-address']||''}));try{localStorage.setItem(SOURCE_KEY,JSON.stringify(sources))}catch(e){console.warn('NETSORA: source cache could not be persisted',e)}const merged=await agentRequest('/inventory/merge',{method:'POST',timeoutMs:20000,body:JSON.stringify({sources})});const assets=(merged.devices||[]).map(d=>({name:d.hostname||d.model||d.role||'جهاز مكتشف',host:d.ip||'',mac:d.mac||'',vendor:d.vendor||'غير معروف',type:d.role||'غير محدد',protocol:(d.sources||[]).join(' + '),site:'غير محدد',model:d.model||'',serial:d.serial||'',status:d.status||'تم رصده',confidence:d.confidence||0,evidence:d.evidence||[],source:(d.sources||[]).join(' + '),sources:d.sources||[],conflicts:d.conflicts||[],registryId:d.id,platform:d.platform||'',version:d.version||'',interface:d.interface||'',bridge:d.bridge||'',bridgePort:d.bridge_port||'',vlan:d.vlan_id??d.vlan??'',kind:'سجل موحد'})).filter(x=>x.host||x.mac);mergeAssets(assets);return merged;}
 function showMapDevice(a,selected){
  document.querySelectorAll('.map-device.selected').forEach(x=>x.classList.remove('selected'));if(selected)selected.classList.add('selected');
  const box=document.getElementById('mapInspector');if(!box)return;box.innerHTML='';
@@ -423,7 +423,9 @@ function mergeAssets(records){
   const mac=macKey(record),ip=ipKey(record);if(!mac&&!ip)return;
   let index=mac?rows.findIndex(x=>macKey(x)===mac):-1;
   if(index<0&&ip)index=rows.findIndex(x=>ipKey(x)===ip&&(!mac||!macKey(x)||macKey(x)===mac));
-  const old=index>=0?rows[index]:{},clean=Object.fromEntries(Object.entries(record).filter(([,v])=>v!==undefined&&v!==null&&v!==''));
+  let identityWarning='';
+  if(index<0&&ip&&mac){const collision=rows.findIndex(x=>ipKey(x)===ip&&macKey(x)&&macKey(x)!==mac);if(collision>=0){identityWarning='عنوان IP مستخدم مع عنوان MAC مختلف؛ تم فصل هويتي الجهازين للمراجعة.';rows[collision]={...rows[collision],identityWarning};}}
+  const old=index>=0?rows[index]:{},clean=Object.fromEntries(Object.entries(record).filter(([,v])=>v!==undefined&&v!==null&&v!==''));if(identityWarning)clean.identityWarning=identityWarning;
   const sources=[...new Set([...(Array.isArray(old.sources)?old.sources:[]),old.source,old.protocol,...(Array.isArray(record.sources)?record.sources:[]),record.source,record.protocol].filter(Boolean))];
   const evidence=[...new Set([...(Array.isArray(old.evidence)?old.evidence:[]),...(Array.isArray(record.evidence)?record.evidence:[])])];
   const prior=Array.isArray(old.openPorts)?old.openPorts:Array.isArray(old.open_ports)?old.open_ports:[],incoming=Array.isArray(record.openPorts)?record.openPorts:Array.isArray(record.open_ports)?record.open_ports:[];
@@ -648,9 +650,22 @@ document.getElementById('runCheck').addEventListener('click',async()=>{
  btn.disabled=false;
 });
 document.getElementById('exportBtn').addEventListener('click',()=>{const blob=new Blob([JSON.stringify({app:'NETSORA AI',schema:2,assets:getAssets()},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='netsora-assets.json';a.click();URL.revokeObjectURL(url)});
-document.getElementById('exportCsvBtn').addEventListener('click',()=>{
+document.getElementById('importAssetsBtn').addEventListener('click',()=>document.getElementById('importAssetsFile').click());
+ document.getElementById('importAssetsFile').addEventListener('change',async event=>{
+  const file=event.target.files&&event.target.files[0];event.target.value='';if(!file)return;
+  if(file.size>10*1024*1024){alert('حجم النسخة أكبر من 10 ميجابايت.');return}
+  try{const parsed=JSON.parse(await file.text()),rows=Array.isArray(parsed)?parsed:parsed&&Array.isArray(parsed.assets)?parsed.assets:null;
+   if(!rows)throw new Error('صيغة الملف غير مدعومة؛ اختر نسخة NETSORA بصيغة JSON.');
+   if(rows.length>20000)throw new Error('النسخة تحتوي على أكثر من 20,000 سجل؛ قسّمها قبل الاستيراد.');
+   const valid=rows.filter(x=>x&&typeof x==='object'&&!Array.isArray(x)&&String(x.host||x.ip||x.mac||'').trim());
+   if(!valid.length){alert('لم يتم العثور على سجلات أجهزة صالحة في الملف.');return}
+   if(!confirm('تم العثور على '+valid.length+' جهاز صالح. سيتم دمجها مع السجل الحالي دون حذف الأجهزة الموجودة. هل تريد المتابعة؟'))return;
+   mergeAssets(valid);alert('تم استيراد ودمج '+valid.length+' سجل جهاز.');
+  }catch(error){alert('تعذر استيراد النسخة: '+error.message)}
+ });
+ document.getElementById('exportCsvBtn').addEventListener('click',()=>{
  const fields=[['name','اسم الجهاز'],['host','IP'],['mac','MAC'],['vendor','الشركة'],['type','النوع'],['model','الموديل'],['serial','الرقم التسلسلي'],['site','الموقع'],['pingStatus','حالة Ping'],['pingLatencyMs','زمن الاستجابة ms'],['interface','الواجهة'],['bridge','Bridge'],['bridgePort','منفذ السويتش'],['vlan','VLAN'],['source','مصدر البيانات'],['lastSeen','آخر ظهور']];
- const quote=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+ const quote=v=>{let value=String(v??'');if(/^[\\s]*[=+@\\-\\t\\r]/.test(value))value="'"+value;return '"'+value.replace(/"/g,'""')+'"'};
  const lines=[fields.map(x=>quote(x[1])).join(','),...getAssets().map(row=>fields.map(([key])=>quote(row[key])).join(','))];
  const blob=new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
  a.href=url;a.download='netsora-assets.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
