@@ -124,3 +124,14 @@ A school or company can therefore have a deployment profile containing any combi
 
 
 Example deployment profiles can select different adapter combinations and department VLANs per site. The current endpoint validates a profile only; persistent multi-site profile storage and UI management are future work.
+
+
+## One-tap local network scan
+
+The local Agent can now determine IPv4 subnet(s) from the computer's network interfaces.
+`GET /local-networks` lists detected private networks. A `POST /discover` request may omit
+`cidr` when exactly one suitable network is detected; the Agent selects that local
+subnet and performs the bounded discovery scan. If several interfaces/networks exist,
+the Agent refuses to guess and asks the UI/operator to select the intended network.
+This is important on school/company computers with separate management, camera and
+staff VLAN interfaces. Discovery is read-only and limited to one private IPv4 /21.
