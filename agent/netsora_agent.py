@@ -13,11 +13,11 @@ from adapter_framework import DEFAULT_REGISTRY
 from deployment_profiles import validate_profile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.5.8"
+VERSION = "0.5.9"
 AGENT_STARTED_AT = time.monotonic()
 ALLOWED_ORIGINS = {"https://alifathalrahman38.github.io", "https://appassets.androidplatform.net", "http://localhost:8000", "http://127.0.0.1:8000"}
 ALLOWED_HOSTS = {"127.0.0.1:8765", "localhost:8765", "127.0.0.1", "localhost"}
-PORTS = (21, 22, 23, 53, 80, 81, 443, 445, 554, 515, 631, 3389, 4370, 5000, 5001, 8000, 8080, 8443, 8291, 8728, 8729, 9100, 37777, 34567)
+PORTS = (21, 22, 23, 53, 80, 81, 443, 445, 554, 515, 631, 1883, 3389, 4370, 5000, 5001, 5900, 8000, 8001, 8080, 8081, 8443, 8883, 9000, 9100, 10000, 8291, 8728, 8729, 37777, 34567)
 
 def ping(ip: str) -> bool:
     system = platform.system().lower()
