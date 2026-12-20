@@ -37,17 +37,24 @@ def _first(row: dict, *keys: str) -> str:
     return ""
 
 def _first_real(row: dict, *keys: str) -> str:
-    """Ignore UI placeholders so authoritative adapter data can enrich the record."""
-    value = _first(row, *keys)
-    normalized = value.strip().lower()
+    """Return the first useful value, skipping placeholders in every alias.
+
+    Adapters often provide a placeholder in one field and a real value in a
+    later alias (for example hostname="unknown", identity="SW-CORE").
+    Checking only the first populated alias silently discarded that evidence.
+    """
     placeholders = {
         "unknown", "unknown device", "غير معروف", "اسم غير معروف",
         "الشركة غير معروفة", "غير معروف من mac", "mac غير متاح",
         "غير محدد", "نوع غير محدد", "جهاز غير محدد",
         "جهاز شبكة عبر snmp", "unifi network device", "network device",
-        "generic device", "unknown", "n/a", "none",
+        "generic device", "n/a", "none",
     }
-    return "" if normalized in placeholders else value
+    for key in keys:
+        value = _clean(row.get(key))
+        if value and value.strip().lower() not in placeholders:
+            return value
+    return ""
 
 def normalize_observation(row: dict, source: str) -> dict:
     """Convert one adapter row into the common inventory contract."""
