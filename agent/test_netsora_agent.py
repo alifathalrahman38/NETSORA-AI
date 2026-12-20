@@ -5,7 +5,7 @@ from netsora_agent import VERSION, validate_network, validate_monitor_targets, c
 
 class DiscoveryTests(unittest.TestCase):
     def test_agent_version_matches_android_release(self):
-        self.assertEqual(VERSION, "0.5.5")
+        self.assertEqual(VERSION, "0.5.6")
 
     def test_agent_host_header_is_loopback_only(self):
         self.assertTrue(validate_agent_host("localhost:8765"))
@@ -58,6 +58,25 @@ class DiscoveryTests(unittest.TestCase):
     def test_network_rejects_ipv6(self):
         with self.assertRaises(ValueError):
             validate_network("fd00::/64")
+    def test_network_rejects_special_ipv4_ranges(self):
+        for cidr in ("0.0.0.0/24", "224.0.0.0/24", "240.0.0.0/24"):
+            with self.subTest(cidr=cidr), self.assertRaises(ValueError):
+                validate_network(cidr)
+
+    def test_monitor_rejects_special_ipv4_addresses(self):
+        for host in ("0.0.0.0", "224.0.0.1", "240.0.0.1"):
+            with self.subTest(host=host), self.assertRaises(ValueError):
+                validate_monitor_targets([host])
+
+    def test_monitor_accepts_cgnat_private_scope_only_if_python_marks_private(self):
+        # CGNAT is not a normal RFC1918 LAN target; reject it explicitly.
+        with self.assertRaises(ValueError):
+            validate_monitor_targets(["100.64.0.1"])
+
+    def test_discovery_prefix_limit_is_enforced(self):
+        for cidr in ("10.0.0.0/20", "172.16.0.0/16", "192.168.0.0/16"):
+            with self.subTest(cidr=cidr), self.assertRaises(ValueError):
+                validate_network(cidr)
 
     def test_capabilities_report_scan_and_monitor_limits(self):
         limits = capabilities_payload()["limits"]
