@@ -64,6 +64,7 @@ def normalize_observation(row: dict, source: str) -> dict:
     model = _first_real(row, "model", "board", "neighbor_board", "product")
     hostname = _first_real(row, "hostname", "host-name", "host_name", "identity",
                       "neighbor_identity", "name", "device_name")
+    serial = _first_real(row, "serial", "serial_number", "serial-number", "sn")
     role = _first_real(row, "device_type", "type", "role", "category")
     # Generic adapter labels must not mask a more specific classification
     # learned from another source (e.g. SNMP identity after a UniFi client row).
@@ -74,7 +75,7 @@ def normalize_observation(row: dict, source: str) -> dict:
         role = "جهاز غير محدد"
     return {
         "ip": ip, "mac": mac, "hostname": hostname, "vendor": vendor,
-        "model": model, "role": role,
+        "model": model, "serial": serial, "role": role,
         "platform": _first(row, "platform", "neighbor_platform", "os"),
         "version": _first(row, "version", "neighbor_version", "os_version"),
         "interface": _first(row, "interface", "port", "if_name"),
@@ -112,7 +113,7 @@ def merge_observations(source_rows: dict[str, list[dict]]) -> list[dict]:
                 existing = {
                     "id": "device-" + str(len(devices) + 1).zfill(4),
                     "ip": "", "mac": "", "hostname": "", "vendor": "",
-                    "model": "", "role": "جهاز غير محدد", "platform": "",
+                    "model": "", "serial": "", "role": "جهاز غير محدد", "platform": "",
                     "version": "", "interface": "", "bridge": "",
                     "bridge_port": "", "vlan_id": "", "status": "",
                     "confidence": 0.0, "evidence": [], "sources": [],
@@ -120,7 +121,7 @@ def merge_observations(source_rows: dict[str, list[dict]]) -> list[dict]:
                 }
                 devices.append(existing)
             # Prefer populated values; record disagreements for operator review.
-            for field in ("ip", "mac", "hostname", "vendor", "model", "role",
+            for field in ("ip", "mac", "hostname", "vendor", "model", "serial", "role",
                           "platform", "version", "interface", "bridge",
                           "bridge_port", "vlan_id", "status"):
                 incoming = item[field]
@@ -129,7 +130,7 @@ def merge_observations(source_rows: dict[str, list[dict]]) -> list[dict]:
                     continue
                 if not current or (field == "role" and current == "جهاز غير محدد"):
                     existing[field] = incoming
-                elif current != incoming and field in ("ip", "mac", "hostname", "vendor", "model"):
+                elif current != incoming and field in ("ip", "mac", "hostname", "vendor", "model", "serial"):
                     conflict = {"field": field, "values": [current, incoming]}
                     if conflict not in existing["conflicts"]:
                         existing["conflicts"].append(conflict)
