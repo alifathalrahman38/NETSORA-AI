@@ -1,4 +1,5 @@
 import unittest
+import importlib.util
 import ipaddress
 from netsora_agent import VERSION, validate_network, validate_monitor_targets, classify, vendor_from_mac, validate_agent_host, validate_agent_origin, capabilities_payload
 
@@ -25,6 +26,11 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(caps["remote_access"]["status"], "not_configured")
         self.assertIn("pairing", caps["remote_access"]["reason"])
         self.assertFalse(caps["device_management"])
+
+    def test_snmp_capability_matches_optional_dependency_installation(self):
+        caps = capabilities_payload()
+        self.assertEqual(caps["snmp"]["available"], importlib.util.find_spec("pysnmp") is not None)
+        self.assertIn(caps["snmp"]["status"], ("installed", "optional_dependency_missing"))
 
     def test_capabilities_keep_vendor_adapters_read_only(self):
         caps = capabilities_payload()
