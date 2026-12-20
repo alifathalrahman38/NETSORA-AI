@@ -76,6 +76,20 @@ class DeviceRegistryTests(unittest.TestCase):
         self.assertEqual(len(devices), 1)
         self.assertEqual(devices[0]["role"], "عميل Wi-Fi")
 
+    def test_serial_number_is_preserved_across_sources(self):
+        devices = merge_observations({
+            "routeros": [{
+                "ip": "10.29.0.20", "mac": "aa:bb:cc:dd:ee:20",
+                "serial_number": "ABC123"
+            }],
+            "snmpv3": [{
+                "ip": "10.29.0.20", "mac": "aa:bb:cc:dd:ee:20",
+                "serial": "ABC123"
+            }]
+        })
+        self.assertEqual(len(devices), 1)
+        self.assertEqual(devices[0]["serial"], "ABC123")
+
     def test_invalid_public_ip_is_not_normalized(self):
         item = normalize_observation({"ip": "8.8.8.8", "hostname": "x"}, "test")
         self.assertEqual(item["ip"], "")
