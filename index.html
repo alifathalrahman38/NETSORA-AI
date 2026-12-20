@@ -81,7 +81,7 @@ section[id]{scroll-margin-top:90px}
 .map-inspector{margin-top:12px;padding:14px;border:1px solid #31516b;border-radius:14px;background:#081624}.map-inspector h4{margin:0 0 10px;font-size:13px;color:#67d9ff}.inspector-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.inspector-field{padding:9px;border-radius:9px;background:#102338;min-width:0}.inspector-field small{display:block;color:#8da4bd;font-size:9px;margin-bottom:5px}.inspector-field b{display:block;font-size:11px;overflow-wrap:anywhere;direction:auto}.inspector-empty{color:#91a8c0;font-size:11px;line-height:1.8}
 @media(max-width:760px){.inspector-grid{grid-template-columns:1fr 1fr}}
 
-/* NETSORA 0.5.8 — UniFi-inspired network operations console */
+/* NETSORA 0.5.9 — UniFi-inspired network operations console */
 :root{--bg:#0b0d10;--p:#15191f;--line:#2a3038;--muted:#929ba7;--txt:#f3f5f7;--cyan:#56b8e8;--green:#39c98a;--violet:#8177ed}
 body{background:#0b0d10;color:#f3f5f7;font-family:Inter,Tahoma,Arial,sans-serif}
 .shell{max-width:none;margin:0 0 0 0;padding:0 28px 36px 260px}
@@ -201,7 +201,7 @@ section[id]{scroll-margin-top:90px}
     text-align:right;
   }
   .nav:after {
-    content:"NETWORK INTELLIGENCE  •  0.5.8";
+    content:"NETWORK INTELLIGENCE  •  0.5.9";
     display:block;
     margin:auto 7px 0;
     padding:16px 8px 5px;
@@ -420,7 +420,7 @@ body{background:radial-gradient(ellipse at 52% -20%,#164c83 0,transparent 48%),l
 </style>
 </head>
 <body><main class="shell">
-<header class="top"><div class="brand"><div class="logo">N</div><div><h1>NETSORA AI</h1><div class="muted">SMART NETWORK INTELLIGENCE · v0.5.8</div></div></div><div class="status" id="appState">● محرك الاكتشاف غير متصل</div></header>
+<header class="top"><div class="brand"><div class="logo">N</div><div><h1>NETSORA AI</h1><div class="muted">SMART NETWORK INTELLIGENCE · v0.5.9</div></div></div><div class="status" id="appState">● محرك الاكتشاف غير متصل</div></header>
 <section class="hero"><h2>مركز عمليات الشبكة الذكي</h2><p>اكتشاف ومراقبة الراوترات والجدران النارية والسيرفرات والسويتشات ونقاط الوصول والكاميرات والطابعات، مهما اختلفت الشركة المصنعة: UniFi UDM وDrayTek وMikroTik وCisco وFortinet وTP-Link وHuawei وAruba وغيرها.</p></section>
 <section class="module-grid" aria-label="الوحدات الرئيسية">
 <button class="module-card" onclick="showTab('inventory')"><span class="module-icon">▦</span><span class="module-copy"><b>إدارة الأصول</b><small>سجل موحد للأجهزة والمواقع</small></span><span class="module-arrow">‹</span></button>
@@ -884,7 +884,7 @@ document.getElementById('runCheck').addEventListener('click',async()=>{
  log.textContent=ready?'اكتمل فحص المكونات المحلية. حدود الاكتشاف /21 والمراقبة 100 جهاز في الطلب. حالة الموصلات تعكس قدرات Agent، ولا تعني أن الراوتر أو أجهزة الشبكة متصلة حالياً.':'اكتمل فحص الواجهة، لكن Agent غير متصل. شغّل NETSORA Local Agent لفحص موصلات الشبكة؛ لم يتم اختبار الأجهزة أو بيانات اعتمادها.';
  btn.disabled=false;
 });
-document.getElementById('exportBtn').addEventListener('click',()=>{const blob=new Blob([JSON.stringify({app:'NETSORA AI',schema:2,version:'0.5.8',createdAt:new Date().toISOString(),assets:getAssets()},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='netsora-assets.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)});
+document.getElementById('exportBtn').addEventListener('click',()=>{const blob=new Blob([JSON.stringify({app:'NETSORA AI',schema:2,version:'0.5.9',createdAt:new Date().toISOString(),assets:getAssets()},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='netsora-assets.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)});
 document.getElementById('importAssetsBtn').addEventListener('click',()=>document.getElementById('importAssetsFile').click());
  document.getElementById('importAssetsFile').addEventListener('change',async event=>{
   const file=event.target.files&&event.target.files[0];event.target.value='';if(!file)return;
