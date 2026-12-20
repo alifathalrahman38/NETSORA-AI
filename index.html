@@ -349,6 +349,74 @@ section[id]{scroll-margin-top:90px}
   .map-legend{gap:9px;font-size:9px}
 }
 
+
+/* Approved reference recreation: neon-blue NETSORA UDM desktop + mobile shell */
+:root{--bg:#06142b;--p:#0a1e3a;--line:#1b4c7a;--muted:#a4bfd9;--txt:#f3f9ff;--cyan:#27c9ff;--green:#24e59b;--violet:#a45cff}
+body{background:radial-gradient(ellipse at 52% -20%,#164c83 0,transparent 48%),linear-gradient(145deg,#06132b,#071a36 55%,#041126);color:#f3f9ff}
+@media(min-width:761px){
+ .shell{padding:0 24px 34px 270px!important;max-width:none}
+ .top{height:82px;margin:0 -24px 20px -270px!important;padding:0 28px 0 270px!important;background:rgba(4,15,35,.96);border-bottom:1px solid #164a7c}
+ .nav{left:0!important;right:auto!important;width:250px!important;padding:18px 12px;background:rgba(4,15,35,.98);border-right:1px solid #164a7c;border-left:0;box-shadow:8px 0 28px #0005}
+ .nav:before{content:"";display:block;height:72px;margin:0 6px 18px;background:url('./assets/netsora-icon.svg') center left/42px 42px no-repeat;border-bottom:1px solid #173b60}
+ .nav:after{content:"SMART NETWORK MANAGEMENT";color:#7298bb;border-top:1px solid #173b60}
+ .nav .btn{min-height:58px;color:#d5eaff;font-size:14px}
+ .nav .btn:before{font-size:21px}
+ .nav .btn.active{background:linear-gradient(110deg,#0879c8,#282d91);border:1px solid #168bd4;box-shadow:0 0 22px #087fd455;inset-inline-start:0}
+ .top .brand{gap:14px}.top .logo{width:58px;height:58px;border-radius:15px;box-shadow:0 0 26px #078bdf77}
+ .top h1{font-size:29px;color:#36bfff}.top .muted{font-size:12px;color:#d1e8ff;letter-spacing:.2px}
+ .status{font-size:14px;color:#31f2a2}
+ #home>.grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:14px 0 17px}
+ #home>.grid .metric{min-height:124px;padding:19px 20px;border-radius:16px;box-shadow:0 9px 28px #0004}
+ #home>.grid .metric strong{font-size:31px}
+ #home .ops-grid{grid-template-columns:minmax(0,2.1fr) minmax(250px,.8fr);gap:14px}
+ #home .ops-map{grid-row:span 2;min-height:380px}
+ .ops-map,.ops-monitor,.ops-analytics,.layout>.panel{border-color:#1d5b91;background:linear-gradient(145deg,#092448,#071a35);box-shadow:0 10px 30px #0004}
+ .network-map.netsora-tree-map{background:radial-gradient(ellipse at 50% 0%,#0d5ca055,transparent 60%),#061832;border-color:#1765a0}
+ .home-bottom-grid{grid-template-columns:1.05fr 1fr .9fr;gap:14px}
+ .home-bottom-grid>.panel{min-height:230px}
+}
+.top{background:rgba(4,15,35,.95);border-bottom:1px solid #164a7c}
+.top .logo{background:linear-gradient(140deg,#05b9f4,#1742bd);box-shadow:0 0 23px #078bdf66}
+.top h1{color:#36bfff}.top .muted{color:#b4d5f0}
+.status{background:transparent;color:#31f2a2}
+#home>.grid .metric{border-radius:16px;box-shadow:0 8px 24px #0003}
+#home>.grid .metric:nth-child(1){background:linear-gradient(145deg,#0875d1,#063c82);border-color:#168ee8}
+#home>.grid .metric:nth-child(2){background:linear-gradient(145deg,#079b75,#07533f);border-color:#0bd39a}
+#home>.grid .metric:nth-child(3){background:linear-gradient(145deg,#7135d1,#35136e);border-color:#a25dff}
+#home>.grid .metric:nth-child(4){background:linear-gradient(145deg,#e07808,#934008);border-color:#ffad32}
+#home>.grid .metric .label{color:#f1f8ff}
+#home>.grid .metric strong{color:#fff}
+.ops-map,.ops-monitor,.ops-analytics,.layout>.panel{border-color:#1d5b91;background:linear-gradient(145deg,#092448,#071a35)}
+.network-map.netsora-tree-map{border-color:#1765a0;background:radial-gradient(ellipse at 50% 0%,#0d5ca055,transparent 60%),#061832}
+.map-inspector{background:#061832;border-color:#1d5b91}
+.monitor-stats>div,.traffic-kpis>div{background:#071d39;border-color:#1b4b76}
+.nav{background:rgba(4,15,35,.97);border-color:#164a7c}
+.nav .btn.active{background:linear-gradient(110deg,#0879c8,#282d91);border-color:#168bd4;box-shadow:0 0 18px #087fd455}
+@media(max-width:760px){
+ body{background:radial-gradient(ellipse at 50% -10%,#164c83 0,transparent 44%),#06142b}
+ .shell{padding:9px 10px 91px}
+ .top{min-height:69px;margin:-9px -10px 12px;padding:9px 12px;background:rgba(4,15,35,.97)}
+ .top .logo{width:42px;height:42px;flex:0 0 42px;border-radius:12px}
+ .top h1{font-size:19px;color:#36bfff}.top .muted{font-size:8px;letter-spacing:.2px}
+ .status{font-size:9px;padding:5px 4px}
+ #home>.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:9px 0 11px}
+ #home>.grid .metric{min-height:108px;padding:12px 11px 10px 42px;border-radius:14px}
+ #home>.grid .metric strong{font-size:24px;margin:10px 0 4px}
+ #home>.grid .metric .label{font-size:10px}
+ #home>.grid .metric small{font-size:9px}
+ .ops-grid{display:flex;flex-direction:column;gap:10px}
+ .ops-map{order:0}.ops-monitor{order:2}.ops-analytics{order:3}
+ .panel{border-radius:14px;padding:13px}
+ .network-map.netsora-tree-map{padding:10px 7px}
+ .netsora-tree-root{width:90%;padding:10px}
+ .netsora-tree-branches{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ .netsora-tree-branches:before{display:none}
+ .home-bottom-grid{grid-template-columns:1fr;gap:10px;margin-top:10px}
+ .home-traffic{order:0}.home-recent{order:1}.home-alerts{order:2}.home-actions{order:3}
+ .nav{background:rgba(3,13,29,.98);border:1px solid #1b4c7a;border-bottom:0;box-shadow:0 -8px 26px #0008}
+ .nav .btn.active{background:linear-gradient(135deg,#0879c8,#3032a0);border-color:#218fd1;box-shadow:0 0 14px #087fd455}
+}
+
 </style>
 </head>
 <body><main class="shell">
