@@ -29,7 +29,7 @@ class SNMPIdentityClassificationTests(unittest.TestCase):
             "sysObjectID": "1.3.6.1.4.1.99999"
         })
         self.assertEqual(result["vendor"], "")
-        self.assertEqual(result["device_type"], "جهاز شبكة عبر SNMP")
+        self.assertEqual(result["device_type"], "جهاز شبكة عبر SNMP؛ الشركة غير معروفة")
         self.assertLess(result["confidence"], 0.8)
 
     def test_opaque_enterprise_id_does_not_invent_vendor(self):
