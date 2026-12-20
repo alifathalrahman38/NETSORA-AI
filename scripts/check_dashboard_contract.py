@@ -23,7 +23,7 @@ checks = {
     "JSON import file-size limit": "file.size>10*1024*1024" in html,
     "JSON import record limit": "rows.length>20000" in html,
     "JSON import confirmation": "سيتم دمجها مع السجل الحالي دون حذف" in html,
-    "CSV formula neutralization": r"if(/^[\\s]*[=+@\\-\\t\\r]/.test(value))" in html,
+    "CSV formula neutralization": "value.trimStart()" in html and "if(/^[=+\\-@]/.test(value.trimStart()))" in html,
     "device identity conflict warning": "identityWarning" in html,
     "source cache failure handled": "source cache could not be persisted" in html,
     "PWA service worker registration": "navigator.serviceWorker.register('./sw.js')" in html,
