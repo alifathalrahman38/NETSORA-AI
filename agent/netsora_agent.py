@@ -8,6 +8,7 @@ from routeros import RouterOSClient, validate_router_host, validate_router_port
 from device_registry import merge_observations
 from unifi import UniFiClient, validate_controller_host
 from snmpv3 import SNMPv3Client, validate_snmp_target
+from discovery_protocols import discover_multicast
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 VERSION = "0.5.8"
@@ -158,6 +159,33 @@ def discover(cidr: str) -> list[dict]:
         item["evidence"] = [evidence]
         if item["vendor"] != "غير معروف من MAC" and item["mac"]:
             item["evidence"].append("مطابقة بادئة MAC (OUI)")
+    # ONVIF and SSDP discovery supplements IP/TCP scans where multicast is allowed.
+    try:
+        multicast = discover_multicast(timeout=0.8)
+    except Exception:
+        multicast = {}
+    by_ip = {row["ip"]: row for row in results}
+    for ip, observations in multicast.items():
+        target = by_ip.get(ip)
+        if target is None:
+            target = {"ip": ip, "hostname": "", "mac": macs.get(ip, ""),
+                      "open_ports": [], "type": "جهاز مكتشف عبر multicast",
+                      "vendor": vendor_from_mac(macs[ip]) if ip in macs else "غير معروف",
+                      "confidence": 0.0, "evidence": []}
+            results.append(target)
+            by_ip[ip] = target
+        for observation in observations:
+            target["evidence"].extend(x for x in observation.get("evidence", [])
+                                      if x not in target["evidence"])
+            if observation.get("model") and not target.get("model"):
+                target["model"] = observation["model"]
+            if observation.get("management_url"):
+                target.setdefault("management_urls", []).append(observation["management_url"])
+            if observation.get("hostname") and not target.get("hostname"):
+                target["hostname"] = observation["hostname"]
+            if observation.get("confidence", 0) > target.get("confidence", 0):
+                target["confidence"] = observation["confidence"]
+                target["type"] = observation.get("device_type", target["type"])
     return results
 
 def unifi_observations(inventory: dict) -> dict[str, list[dict]]:
