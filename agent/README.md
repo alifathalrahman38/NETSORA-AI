@@ -1,11 +1,11 @@
-# NETSORA AI — Local Agent 0.5.4 (MVP)
+# NETSORA AI — Local Agent 0.5.5 (MVP)
 
 This Python service is the trusted-LAN bridge used by the NETSORA AI dashboard. It is not a cloud relay and does not currently provide phone-to-school remote access.
 
 ## Current capabilities
 
 - Runs on a computer inside the network and binds to `127.0.0.1:8765` only.
-- Discovers private IPv4 networks up to one `/21` (2,046 usable addresses) using ICMP, the local ARP cache, reverse DNS, and conservative TCP probes.
+- Discovers private IPv4 networks up to one `/21` (2,046 usable addresses) using ICMP, the local ARP cache, reverse DNS, and conservative TCP probes; loopback and link-local ranges are rejected.
 - Reports IP, hostname, MAC when available, open ports, tentative device type/vendor, confidence, and evidence. Fingerprint/attendance and NVR classifications are clues, not guaranteed identification.
 - Provides bounded ICMP monitoring for 1–100 previously registered private IPv4 addresses through `POST /monitor`.
 - Provides read-only RouterOS API-SSL inventory through `POST /routeros/inventory`, targeting private IPv4 addresses on TCP/8729. The adapter allowlists print-only commands and supports RouterOS 6.49 and 7. It combines ARP and DHCP leases with RouterOS neighbor discovery (MNDP/LLDP) and bridge forwarding-table observations to enrich device identity and switch-port/VLAN hints where the router exposes them.
@@ -13,6 +13,8 @@ This Python service is the trusted-LAN bridge used by the NETSORA AI dashboard. 
 - Provides read-only SNMPv3 authPriv inventory through `POST /snmpv3/inventory`, using the optional PySNMP 7 dependency and bounded interface reads.
 - Provides a canonical cross-source registry through `POST /inventory/merge`. Submit observations grouped under source names (for example `routeros`, `unifi`, `snmpv3`, `local_discovery`); it deduplicates by normalized MAC first and private IPv4 second, retains source records, and reports conflicting identity fields for review. It does not itself connect to those adapters.
 - Checks request Host headers and browser Origin headers as additional local-service protections.
+- Reports Agent uptime and explicit discovery/monitoring limits through `/health` and `/capabilities`.
+- Rejects loopback, link-local, multicast, unspecified, reserved, and public targets for discovery and monitoring.
 
 ## Important boundaries
 
