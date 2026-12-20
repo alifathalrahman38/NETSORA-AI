@@ -21,9 +21,24 @@ def _clean(value: Any) -> str:
     return str(value).strip() if value is not None else ""
 
 def _mac(value: Any) -> str:
+    """Normalize an individual unicast MAC; reject group and placeholder IDs."""
     raw = _clean(value).replace("-", ":").lower()
-    if re.fullmatch(r"(?:[0-9a-f]{2}:){5}[0-9a-f]{2}", raw):
-        return raw
+    if not re.fullmatch(r"(?:[0-9a-f]{2}:){5}[0-9a-f]{2}", raw):
+        return ""
+    octets = bytes(int(part, 16) for part in raw.split(":"))
+    # The I/G bit marks multicast/group addresses, not a device interface.
+    # All-zero and broadcast addresses are also unusable as device identities.
+    if octets == b"\x00" * 6 or octets == b"\xff" * 6 or octets[0] & 0x01:
+        return ""
+    return raw
+
+
+def _first_mac(row: dict, *keys: str) -> str:
+    """Skip empty/invalid aliases so a later valid adapter field is retained."""
+    for key in keys:
+        value = _mac(row.get(key))
+        if value:
+            return value
     return ""
 
 def _ip(value: Any) -> str:
@@ -70,7 +85,7 @@ def _first_real(row: dict, *keys: str) -> str:
 def normalize_observation(row: dict, source: str) -> dict:
     """Convert one adapter row into the common inventory contract."""
     ip = _ip(_first(row, "ip", "host", "address", "ip_address", "management_ip"))
-    mac = _mac(_first(row, "mac", "mac-address", "mac_address"))
+    mac = _first_mac(row, "mac", "mac-address", "mac_address")
     vendor = _first_real(row, "vendor", "manufacturer")
     model = _first_real(row, "model", "board", "neighbor_board", "product")
     hostname = _first_real(row, "hostname", "host-name", "host_name", "identity",
