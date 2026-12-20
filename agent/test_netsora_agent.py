@@ -51,7 +51,7 @@ class DiscoveryTests(unittest.TestCase):
             {"cidr": "10.1.0.0/24", "local_ip": "10.1.0.2", "interface": "eth0"},
             {"cidr": "10.2.0.0/24", "local_ip": "10.2.0.2", "interface": "eth1"},
         ]
-        with patch("netsora_agent.detect_local_networks", return_value=rows), \\
+        with patch("netsora_agent.detect_local_networks", return_value=rows), \
              patch("netsora_agent.socket.socket") as sock:
             sock.return_value.getsockname.return_value = ("192.168.1.2", 0)
             with self.assertRaises(ValueError):
