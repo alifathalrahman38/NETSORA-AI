@@ -58,6 +58,7 @@ Health and capability endpoints:
 - Export the local inventory as JSON or CSV from the dashboard.
 - Restore a JSON backup from the dashboard; restore validates the file and merges records without deleting existing entries.
 - CSV exports neutralize common spreadsheet formula prefixes.
+- The topology view expands each device category in batches of 12, avoiding a large initial render while keeping the full inventory reachable.
 - Browser inventory and credentials are not synchronized to GitHub.
 
 ## Safety boundaries
