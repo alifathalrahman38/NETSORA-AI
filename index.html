@@ -408,7 +408,7 @@ function renderNetworkOpsCenter(assets=getAssets()){
 function getAssets(){try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch{return []}}
 function mergeAssets(records){
  const rows=getAssets().slice(),now=new Date().toISOString();
- const macKey=x=>String(x.mac||'').replace(/[^0-9a-f]/gi,'').toLowerCase();
+ const macKey=x=>{const value=String(x.mac||'').replace(/[^0-9a-f]/gi,'').toLowerCase();return /^[0-9a-f]{12}$/.test(value)?value:''};
  const ipKey=x=>String(x.host||x.ip||'').trim().toLowerCase();
  records.forEach(record=>{
   const mac=macKey(record),ip=ipKey(record);if(!mac&&!ip)return;
