@@ -241,7 +241,7 @@ section[id]{scroll-margin-top:90px}
 </style>
 </head>
 <body><main class="shell">
-<header class="top"><div class="brand"><div class="logo">N</div><div><h1>NETSORA AI</h1><div class="muted">SMART NETWORK INTELLIGENCE</div></div></div><div class="status" id="appState">● محرك الاكتشاف غير متصل</div></header>
+<header class="top"><div class="brand"><div class="logo">N</div><div><h1>NETSORA AI</h1><div class="muted">SMART NETWORK INTELLIGENCE · v0.5.4</div></div></div><div class="status" id="appState">● محرك الاكتشاف غير متصل</div></header>
 <section class="hero"><h2>مركز عمليات الشبكة الذكي</h2><p>اكتشاف ومراقبة الراوترات والجدران النارية والسيرفرات والسويتشات ونقاط الوصول والكاميرات والطابعات، مهما اختلفت الشركة المصنعة: UniFi UDM وDrayTek وMikroTik وCisco وFortinet وTP-Link وHuawei وAruba وغيرها.</p></section>
 <section class="module-grid" aria-label="الوحدات الرئيسية">
 <button class="module-card" onclick="showTab('inventory')"><span class="module-icon">▦</span><span class="module-copy"><b>إدارة الأصول</b><small>سجل موحد للأجهزة والمواقع</small></span><span class="module-arrow">‹</span></button>
@@ -291,8 +291,8 @@ section[id]{scroll-margin-top:90px}
 <div class="notice">محرك الكمبيوتر المحلي يدعم حتى /21 (2046 عنواناً). فحص APK المدمج ما زال محدوداً بـ /24 في هذه المرحلة. للفحص الحقيقي يجب تشغيل Agent داخل شبكة المدرسة أو جهاز مخصص للفحص، وعلى شبكة تملكها أو لديك تصريح بإدارتها. لا نفتح منافذ الإدارة على الإنترنت.</div></div></section>
 <section id="diagnostics" class="hidden"><div class="panel"><h3>التشخيص الموحد</h3><p class="hint">طبقة التشخيص ستجمع المؤشرات من SNMP وواجهات API وSSH/WinRM حسب نوع الجهاز والشركة، وتوحّدها في شاشة واحدة. لا يتم تنفيذ تغييرات إعدادات دون موافقتك.</p><button class="btn primary" id="runCheck">فحص جاهزية الواجهة</button><div class="log" id="diagLog">لا توجد جلسة Agent نشطة.</div><div id="checkList" class="stack" style="margin-top:12px"></div></div></section>
 <section id="security" class="hidden"><div class="panel"><h3>المعمارية والاتصال الآمن</h3><div class="notice">GitHub Pages يعرض الواجهة فقط. لا يستطيع بمفرده الوصول إلى أجهزة المدرسة خلف NAT أو الجدار الناري. الاتصال الفعلي يحتاج Agent محلياً وقناة مشفرة صادرة من المدرسة.</div><div class="stack">
-<div class="device"><span>اكتشاف أجهزة متعددة الشركات</span><b class="ok">هدف أساسي للمنصة</b></div>
-<div class="device"><span>موصلات SNMP وواجهات API حسب الشركة</span><b class="warn">تحتاج بناء واختبار</b></div>
+<div class="device"><span>اكتشاف أجهزة متعددة الشركات</span><b class="ok">موجود — اكتشاف LAN ودمج المصادر</b></div>
+<div class="device"><span>موصلات SNMP وواجهات API حسب الشركة</span><b class="ok">موصلات قراءة موجودة — تتطلب إعداد الأجهزة</b></div>
 <div class="device"><span>Agent محلي على كمبيوتر داخل الشبكة</span><b class="warn">يلزم تشغيله يدوياً</b></div>
 <div class="device"><span>إدارة مركزية عن بُعد لعدة مدارس</span><b class="warn">مرحلة لاحقة</b></div>
 <div class="device"><span>تطبيق Android APK</span><b class="warn">واجهة التطبيق؛ الربط المباشر بالـ Agent يحتاج إعداداً آمناً</b></div>
@@ -391,7 +391,7 @@ function renderNetworkOpsCenter(assets=getAssets()){
  const grid=document.createElement('div');grid.className='grid';grid.style.gridTemplateColumns='repeat(4,minmax(0,1fr))';
  cards.forEach(([label,value,sub])=>{const card=document.createElement('div');card.className='metric';const l=document.createElement('div');l.className='label';l.textContent=label;const v=document.createElement('strong');v.textContent=String(value);const small=document.createElement('small');small.textContent=sub;card.append(l,v,small);grid.append(card)});host.append(grid);
  const summary=document.createElement('div');summary.className='device';summary.style.marginTop='12px';const title=document.createElement('b');title.textContent='توزيع الأجهزة';const detail=document.createElement('span');detail.className='device-meta';detail.textContent=Array.from(groups.entries()).map(([k,v])=>k+': '+v).join(' · ')||'لا توجد أجهزة مسجلة';summary.append(title,detail);host.append(summary);
- const note=document.createElement('div');note.className='hint';note.style.marginTop='8px';note.textContent='المؤشرات مبنية على آخر بيانات محفوظة في NETSORA. حالة Ping غير حاسمة عند حجب ICMP، والتنبيهات لا تتجدد إلا عند توفر قياس جديد من الراوتر.';host.append(note);
+ const note=document.createElement('div');note.className='hint';note.style.marginTop='8px';note.textContent='آخر تحديث لهذا الملخص: '+new Date().toLocaleString('ar-SA')+' · المؤشرات مبنية على آخر بيانات محفوظة. حالة Ping غير حاسمة عند حجب ICMP، والتنبيهات لا تتجدد إلا عند توفر قياس جديد من الراوتر.';host.append(note);
 }
 function getAssets(){try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch{return []}}
 function mergeAssets(records){
@@ -594,7 +594,7 @@ document.getElementById('runCheck').addEventListener('click',async()=>{
   ['اكتشاف LAN متعدد الشركات',ready?'متاح عبر Agent':'ينتظر تشغيل Agent'],
   ['RouterOS API-SSL',ready&&caps.routeros_api_ssl&&caps.routeros_api_ssl.available?'مدعوم':'غير متاح'],
   ['UniFi Network API',ready&&caps.unifi_api&&caps.unifi_api.available?'مدعوم':'غير متاح'],
-  ['SNMPv3 authPriv',ready&&caps.snmp&&caps.snmp.available?'مدعوم — يتطلب اعتماد الجهاز':'غير متاح'],
+  ['SNMPv3 authPriv',ready&&caps.snmp&&caps.snmp.available?'مدعوم — مكتبة اختيارية وإعداد الجهاز مطلوب':'غير متاح'],
   ['الوصول الخارجي المشفر',caps&&caps.remote_access&&caps.remote_access.enabled?'مفعّل':'غير مفعّل'],
   ['تنفيذ تغييرات على الأجهزة','قراءة فقط — لا تغييرات تلقائية']
  ];
