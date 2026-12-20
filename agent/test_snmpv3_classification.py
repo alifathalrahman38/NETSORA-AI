@@ -40,6 +40,32 @@ class SNMPIdentityClassificationTests(unittest.TestCase):
         self.assertEqual(result["vendor"], "")
         self.assertEqual(result["model"], "Wireless access point")
 
+    def test_if_table_varbinds_are_grouped_into_readable_ports(self):
+        from snmpv3 import parse_interface_varbinds
+        rows = parse_interface_varbinds([
+            ("1.3.6.1.2.1.2.2.1.1.3", "3"),
+            ("1.3.6.1.2.1.2.2.1.2.3", "ether3"),
+            ("1.3.6.1.2.1.2.2.1.5.3", "1000000000"),
+            ("1.3.6.1.2.1.2.2.1.6.3", "00:11:22:33:44:55"),
+            ("1.3.6.1.2.1.2.2.1.8.3", "1"),
+            ("1.3.6.1.2.1.2.2.1.10.3", "12345"),
+            ("1.3.6.1.2.1.2.2.1.16.3", "67890"),
+        ])
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["name"], "ether3")
+        self.assertEqual(rows[0]["speed"], "1000000000")
+        self.assertEqual(rows[0]["mac"], "00:11:22:33:44:55")
+        self.assertEqual(rows[0]["status"], "1")
+        self.assertEqual(rows[0]["in_octets"], "12345")
+        self.assertEqual(rows[0]["out_octets"], "67890")
+
+    def test_if_table_parser_ignores_unrelated_oids(self):
+        from snmpv3 import parse_interface_varbinds
+        self.assertEqual(parse_interface_varbinds([
+            ("1.3.6.1.2.1.1.5.0", "router-name"),
+            ("1.3.6.1.2.1.2.2.1.2.bad", "invalid-index"),
+        ]), [])
+
     def test_zkteco_is_reported_as_attendance_device_candidate(self):
         result = classify_snmp_identity({
             "sysName": "attendance-gate", "sysDescr": "ZKTeco biometric terminal",
