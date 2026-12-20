@@ -32,6 +32,8 @@ checks = {
     "attendance device filter": '<option value="access">' in html,
     "printer device filter": '<option value="printer">' in html,
     "source row bound": ".slice(0,5000)" in html,
+    "inventory pagination": "INVENTORY_PAGE_SIZE=50" in html and "pageRows=a.slice(" in html,
+    "pager navigation": "inventory-pager" in html and "inventoryPage++" in html,
     "source cache failure handled": "source cache could not be persisted" in html,
     "PWA service worker registration": "navigator.serviceWorker.register('./sw.js')" in html,
     "agent loopback-only bind": "127.0.0.1" in agent,
