@@ -1,0 +1,83 @@
+# NETSORA AI
+
+**NETSORA AI** is a dark, RTL network-operations dashboard with a local discovery Agent and Android/Windows packaging workflows.
+
+## Current release
+
+- Dashboard / Agent: **0.5.6**
+- Android: **0.5.6** (versionCode 13)
+- Local Agent listen address: 127.0.0.1:8765
+- Remote access: **disabled**
+- Vendor adapters: **read-only**
+
+## Components
+
+| Component | Purpose |
+|---|---|
+| index.html | Responsive network operations dashboard, device inventory, topology groups, traffic view and diagnostics |
+| agent/netsora_agent.py | Local discovery, monitoring and HTTP API |
+| agent/device_registry.py | Source-aware inventory normalization and deduplication |
+| agent/routeros.py | Read-only RouterOS API-SSL adapter for RouterOS 6.49 and 7 |
+| agent/unifi.py | Read-only UniFi OS / Network API adapter |
+| agent/snmpv3.py | Optional SNMPv3 authPriv read-only adapter |
+| android/ | Android WebView application and bounded local-network discovery |
+| agent/netsora_desktop.py | Windows desktop launcher |
+| sw.js | PWA shell cache and offline navigation fallback |
+
+## Run the dashboard
+
+Open the GitHub Pages site:
+
+https://alifathalrahman38.github.io/NETSORA-AI/
+
+The dashboard can display locally saved inventory without the Agent. Discovery and vendor API reads require the Agent on the same computer.
+
+## Run the local Agent
+
+Requirements: Python 3.10 or newer.
+
+Windows:
+1. Download and extract the Windows Agent artifact from GitHub Actions.
+2. Run start_windows.bat.
+3. Keep the Agent running on the computer connected to the managed LAN.
+4. Open the dashboard on that same computer and use the Agent connection check.
+
+Manual Python launch:
+- Install dependencies: python -m pip install -r agent/requirements.txt
+- Start Agent: python agent/netsora_agent.py
+
+Optional SNMPv3 support:
+- Install: python -m pip install -r agent/requirements-snmpv3.txt
+
+Health and capability endpoints:
+- http://127.0.0.1:8765/health
+- http://127.0.0.1:8765/capabilities
+
+## Safety boundaries
+
+- Agent binds to loopback only.
+- Discovery is limited to one private IPv4 /21 or smaller.
+- Monitoring accepts up to 100 private IPv4 targets per request.
+- RouterOS, UniFi and SNMP adapters expose read-only inventory operations.
+- Credentials are held in memory for a request/session and are not persisted by these adapters.
+- No internet-facing listener, remote relay, or authenticated remote pairing is implemented.
+- Do not forward TCP port 8765 from a router or firewall.
+- Use read-only device accounts and only scan networks you are authorized to administer.
+
+## Build outputs
+
+GitHub Actions produces:
+- Android debug APK for installation and testing.
+- Windows Agent bundle and Windows desktop launcher.
+
+A Google Play signed AAB is a separate workflow and requires the repository's protected Android signing secrets. A successful debug APK build is not a Play Store release.
+
+## Verification
+
+Run Agent tests:
+- PYTHONPATH=agent python -m unittest discover -s agent -p 'test_*.py' -v
+
+Check release metadata:
+- python scripts/check_release_metadata.py
+
+Dashboard JavaScript and the service worker are syntax-checked in CI. Hardware integration still needs a controlled field test against the actual RouterOS, UniFi, SNMP, NVR and attendance devices.
