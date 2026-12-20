@@ -5,7 +5,7 @@ from netsora_agent import VERSION, validate_network, validate_monitor_targets, c
 
 class DiscoveryTests(unittest.TestCase):
     def test_agent_version_matches_android_release(self):
-        self.assertEqual(VERSION, "0.5.4")
+        self.assertEqual(VERSION, "0.5.5")
 
     def test_agent_host_header_is_loopback_only(self):
         self.assertTrue(validate_agent_host("localhost:8765"))
@@ -50,6 +50,20 @@ class DiscoveryTests(unittest.TestCase):
     def test_public_subnet_is_rejected(self):
         with self.assertRaises(ValueError):
             validate_network("8.8.8.0/24")
+    def test_loopback_and_link_local_networks_are_rejected(self):
+        for cidr in ("127.0.0.0/24", "169.254.1.0/24"):
+            with self.subTest(cidr=cidr), self.assertRaises(ValueError):
+                validate_network(cidr)
+
+    def test_network_rejects_ipv6(self):
+        with self.assertRaises(ValueError):
+            validate_network("fd00::/64")
+
+    def test_capabilities_report_scan_and_monitor_limits(self):
+        limits = capabilities_payload()["limits"]
+        self.assertEqual(limits["max_discovery_prefix"], 21)
+        self.assertEqual(limits["max_discovery_hosts"], 2046)
+        self.assertEqual(limits["max_monitor_targets"], 100)
 
     def test_monitor_accepts_private_ipv4(self):
         self.assertEqual(validate_monitor_targets(["10.29.0.1", "192.168.1.2"]), ["10.29.0.1", "192.168.1.2"])
@@ -60,6 +74,14 @@ class DiscoveryTests(unittest.TestCase):
     def test_monitor_rejects_public_address(self):
         with self.assertRaises(ValueError):
             validate_monitor_targets(["8.8.8.8"])
+    def test_monitor_rejects_loopback_and_link_local(self):
+        for host in ("127.0.0.1", "169.254.1.1"):
+            with self.subTest(host=host), self.assertRaises(ValueError):
+                validate_monitor_targets([host])
+
+    def test_monitor_rejects_empty_batch(self):
+        with self.assertRaises(ValueError):
+            validate_monitor_targets([])
 
     def test_monitor_rejects_large_batch(self):
         with self.assertRaises(ValueError):
