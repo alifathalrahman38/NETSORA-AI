@@ -414,25 +414,35 @@ function renderHomeInsights(){
 }
 
 function renderObservedSegments(map,assets){
- const observed=assets.map(a=>({asset:a,vlan:String(a.vlan??a.vlan_id??'').trim(),port:String(a.bridgePort??a.bridge_port??'').trim(),bridge:String(a.bridgePortBridge??a.bridge_port_bridge??a.bridge??'').trim(),pvid:String(a.bridgePvid??a.bridge_port_pvid??'').trim()})).filter(x=>x.vlan||x.port);
+ const observed=assets.map(a=>({asset:a,vlan:String(a.vlan??a.vlan_id??'').trim(),port:String(a.bridgePort??a.bridge_port??'').trim(),bridge:String(a.bridgePortBridge??a.bridge_port_bridge??a.bridge??'').trim(),pvid:String(a.bridgePvid??a.bridge_port_pvid??'').trim(),neighbor:String(a.neighborIdentity??a.neighbor_identity??'').trim(),platform:String(a.neighborPlatform??a.neighbor_platform??'').trim(),board:String(a.neighborBoard??a.neighbor_board??'').trim()}));
  const section=document.createElement('section');section.className='topology-observed';
  const heading=document.createElement('div');heading.className='topology-observed-head';
- const title=document.createElement('b');title.textContent='مجموعات الربط المرصودة';
- const count=document.createElement('span');count.textContent=observed.length+' سجل ربط';heading.append(title,count);section.append(heading);
- if(!observed.length){const note=document.createElement('p');note.className='hint';note.textContent='لا تتوفر حالياً بيانات Bridge أو VLAN كافية لتجميع الأجهزة. ستظهر هنا عند قراءتها من MikroTik أو سويتش مُدار؛ لن يتم تخمين مسارات الاتصال.';section.append(note);map.append(section);return}
- const groups=new Map();
- observed.forEach(x=>{const key=x.vlan?'VLAN '+x.vlan:x.bridge&&x.port?x.bridge+' / '+x.port:'منفذ '+x.port;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(x)});
- [...groups.entries()].sort((a,b)=>a[0].localeCompare(b[0],'ar')).forEach(([label,items])=>{
+ const title=document.createElement('b');title.textContent='خريطة الربط المكتشفة';
+ const count=document.createElement('span');count.textContent=observed.filter(x=>x.vlan||x.port||x.neighbor).length+' سجل ربط';heading.append(title,count);section.append(heading);
+ const neighbors=observed.filter(x=>x.neighbor);
+ const bridgeRows=observed.filter(x=>x.vlan||x.port);
+ if(neighbors.length){
   const group=document.createElement('div');group.className='topology-observed-group';
-  const head=document.createElement('div');head.className='topology-observed-label';const name=document.createElement('b');name.textContent=label;const total=document.createElement('small');total.textContent=items.length+' جهاز';head.append(name,total);group.append(head);
+  const head=document.createElement('div');head.className='topology-observed-label';const label=document.createElement('b');label.textContent='جيران LLDP / MNDP المرصودون';const total=document.createElement('small');total.textContent=neighbors.length+' علاقة معلنة';head.append(label,total);group.append(head);
   const list=document.createElement('div');list.className='topology-observed-devices';
-  items.slice(0,24).forEach(x=>{const b=document.createElement('button');b.type='button';b.className='topology-observed-device';b.textContent=(x.asset.name||x.asset.host||x.asset.mac||'جهاز')+(x.port?' · '+x.port:'')+(x.pvid?' · PVID '+x.pvid:'');b.title='عرض بيانات الجهاز ومصدر الربط';b.addEventListener('click',()=>showMapDevice(x.asset,b));list.append(b)});
-  if(items.length>24){const more=document.createElement('small');more.className='hint';more.textContent='+'+(items.length-24)+' أجهزة إضافية ضمن المجموعة';group.append(list,more)}else group.append(list);
-  section.append(group);
- });
- const note=document.createElement('p');note.className='hint';note.textContent='هذه مجموعات حسب VLAN أو منفذ Bridge كما وردت من المصدر، وليست رسماً لوصلة فيزيائية مؤكدة بين جهازين.';section.append(note);map.append(section);
+  neighbors.slice(0,100).forEach(x=>{const b=document.createElement('button');b.type='button';b.className='topology-observed-device';const local=x.asset.name||x.asset.host||x.asset.mac||'جهاز محلي';const remote=x.neighbor+(x.platform?' · '+x.platform:'')+(x.board?' · '+x.board:'');b.textContent=local+'  ⇄  '+remote+(x.port?' · عبر '+x.port:'');b.title='جار تم الإعلان عنه من بروتوكول اكتشاف الشبكة؛ ليس اختبار اتصال مباشر';b.addEventListener('click',()=>showMapDevice(x.asset,b));list.append(b)});
+  group.append(list);section.append(group);
+ }
+ if(bridgeRows.length){
+  const groups=new Map();
+  bridgeRows.forEach(x=>{const key=x.vlan?'VLAN '+x.vlan:x.bridge&&x.port?x.bridge+' / '+x.port:'منفذ '+x.port;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(x)});
+  [...groups.entries()].sort((a,b)=>a[0].localeCompare(b[0],'ar')).forEach(([name,items])=>{
+   const group=document.createElement('div');group.className='topology-observed-group';
+   const head=document.createElement('div');head.className='topology-observed-label';const label=document.createElement('b');label.textContent=name;const total=document.createElement('small');total.textContent=items.length+' جهاز';head.append(label,total);group.append(head);
+   const list=document.createElement('div');list.className='topology-observed-devices';
+   items.slice(0,24).forEach(x=>{const b=document.createElement('button');b.type='button';b.className='topology-observed-device';b.textContent=(x.asset.name||x.asset.host||x.asset.mac||'جهاز')+(x.port?' · '+x.port:'')+(x.pvid?' · PVID '+x.pvid:'');b.title='عرض بيانات الجهاز ومصدر الربط';b.addEventListener('click',()=>showMapDevice(x.asset,b));list.append(b)});
+   if(items.length>24){const more=document.createElement('small');more.className='hint';more.textContent='+'+(items.length-24)+' أجهزة إضافية';group.append(list,more)}else group.append(list);
+   section.append(group);
+  });
+ }
+ if(!neighbors.length&&!bridgeRows.length){const note=document.createElement('p');note.className='hint';note.textContent='لم تصل بيانات LLDP/MNDP أو Bridge/VLAN بعد. ستظهر العلاقات عند توفرها من الراوتر أو السويتش المُدار؛ لا يتم إنشاء وصلات افتراضية.';section.append(note)}
+ const note=document.createElement('p');note.className='hint';note.textContent='علاقات الجيران مبنية على إعلانات LLDP/MNDP، ومجموعات VLAN/Bridge مبنية على جداول الراوتر. لا تمثل هذه البيانات بالضرورة كل الوصلات الفيزيائية.';section.append(note);map.append(section);
 }
-
 function renderNetworkOpsCenter(assets=getAssets()){
  const host=document.getElementById('networkOpsCenter');if(!host)return;
  const classify=a=>{const t=(a.type||'')+' '+(a.name||'');if(/راوتر|router|firewall|جدار ناري/i.test(t))return'راوترات وجدران نارية';if(/سويتش|switch/i.test(t))return'سويتشات';if(/نقطة وصول|access point|wi.?fi/i.test(t))return'نقاط وصول';if(/كاميرا|nvr|dvr/i.test(t))return'كاميرات وNVR';if(/بصمة|حضور|attendance|biometric|zkteco|anviz/i.test(t))return'أجهزة الحضور والبصمة';if(/طابعة|printer/i.test(t))return'الطابعات';return'أجهزة أخرى'};
