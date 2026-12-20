@@ -581,7 +581,27 @@ async function runAdapter({button,host,user,passwordFields,credentialKeys,path,l
 document.getElementById('connectUnifi').addEventListener('click',()=>runAdapter({button:'connectUnifi',host:'unifiHost',user:'unifiUser',passwordFields:['unifiPassword'],credentialKeys:['password'],path:'/unifi/inventory',log:'unifiLog',box:'unifiInfo',extra:()=>({site:document.getElementById('unifiSite').value.trim()||'default'})}));
 document.getElementById('scanSnmp').addEventListener('click',()=>runAdapter({button:'scanSnmp',host:'snmpHost',user:'snmpUser',passwordFields:['snmpAuth','snmpPriv'],credentialKeys:['auth_key','priv_key'],path:'/snmpv3/inventory',log:'snmpLog',box:'snmpInfo',extra:()=>({auth_protocol:'SHA',priv_protocol:'AES',port:161})}));
 document.getElementById('importDiscovered').addEventListener('click',async()=>{if(!lastDiscovered.length){document.getElementById('discoveryLog').textContent='لا توجد أجهزة مكتشفة لإضافتها.';return}mergeAssets(lastDiscovered.map(d=>({name:d.hostname||d.type||'جهاز مكتشف',host:d.ip||'',mac:d.mac||'',vendor:d.vendor||'غير معروف',type:d.type||'غير محدد',protocol:'اكتشاف تلقائي',site:'غير محدد',confidence:d.confidence||0,evidence:d.evidence||[],open_ports:d.open_ports||[],source:'NETSORA Agent',kind:'اكتشاف محلي'})));try{const unified=await syncUnifiedInventory('local_discovery',lastDiscovered);document.getElementById('discoveryLog').textContent='تم دمج نتائج الاكتشاف: '+unified.count+' جهازاً موحداً من '+unified.source_count+' مصدر.'}catch(e){document.getElementById('discoveryLog').textContent='تم حفظ نتائج الاكتشاف محلياً، لكن تعذر الوصول إلى خدمة الدمج: '+e.message}});
-document.getElementById('runCheck').addEventListener('click',()=>{document.getElementById('diagLog').textContent='فحص الواجهة اكتمل. لا توجد حالياً بيانات حية من أجهزة الشبكة.';const rows=[['واجهة NETSORA AI','جاهزة'],['سجل الأصول المحلي','جاهز'],['اكتشاف متعدد الشركات','ينتظر Agent'],['SNMP / API connectors','قيد البناء'],['المراقبة والتنبيهات الحية','غير متصلة'],['تنفيذ تغييرات على الأجهزة','موقوف حتى الموافقة']];const box=document.getElementById('checkList');box.innerHTML='';rows.forEach(([a,b])=>{const d=document.createElement('div');d.className='device';const s=document.createElement('span');s.textContent=a;const v=document.createElement('b');v.textContent=b;v.className=b==='جاهزة'||b==='جاهز'?'ok':'warn';d.append(s,v);box.append(d)})});
+document.getElementById('runCheck').addEventListener('click',async()=>{
+ const log=document.getElementById('diagLog'),box=document.getElementById('checkList'),btn=document.getElementById('runCheck');
+ btn.disabled=true;log.textContent='جارٍ فحص الواجهة ومحرك Agent وقدرات موصلات الشبكة...';box.innerHTML='';
+ let agent=null,caps=null;
+ try{agent=await agentRequest('/health');caps=await agentRequest('/capabilities');setAgentConnection(agent.status==='ready',agent.version||'')}catch(e){setAgentConnection(false)}
+ const ready=!!(agent&&agent.status==='ready');
+ const rows=[
+  ['واجهة NETSORA AI','جاهزة'],
+  ['سجل الأصول المحلي','جاهز'],
+  ['NETSORA Local Agent',ready?'متصل':'غير متصل'],
+  ['اكتشاف LAN متعدد الشركات',ready?'متاح عبر Agent':'ينتظر تشغيل Agent'],
+  ['RouterOS API-SSL',ready&&caps.routeros_api_ssl&&caps.routeros_api_ssl.available?'مدعوم':'غير متاح'],
+  ['UniFi Network API',ready&&caps.unifi_api&&caps.unifi_api.available?'مدعوم':'غير متاح'],
+  ['SNMPv3 authPriv',ready&&caps.snmp&&caps.snmp.available?'مدعوم — يتطلب اعتماد الجهاز':'غير متاح'],
+  ['الوصول الخارجي المشفر',caps&&caps.remote_access&&caps.remote_access.enabled?'مفعّل':'غير مفعّل'],
+  ['تنفيذ تغييرات على الأجهزة','قراءة فقط — لا تغييرات تلقائية']
+ ];
+ rows.forEach(([a,b])=>{const d=document.createElement('div');d.className='device';const s=document.createElement('span');s.textContent=a;const v=document.createElement('b');v.textContent=b;v.className=['جاهزة','جاهز','متصل','مدعوم'].some(x=>b.startsWith(x))?'ok':'warn';d.append(s,v);box.append(d)});
+ log.textContent=ready?'اكتمل فحص المكونات المحلية. حالة الموصلات تعكس قدرات Agent، ولا تعني أن الراوتر أو أجهزة الشبكة متصلة حالياً.':'اكتمل فحص الواجهة، لكن Agent غير متصل. شغّل NETSORA Local Agent لفحص موصلات الشبكة؛ لم يتم اختبار الأجهزة أو بيانات اعتمادها.';
+ btn.disabled=false;
+});
 document.getElementById('exportBtn').addEventListener('click',()=>{const blob=new Blob([JSON.stringify({app:'NETSORA AI',schema:2,assets:getAssets()},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='netsora-assets.json';a.click();URL.revokeObjectURL(url)});
 if(window.NetsoraNative){document.getElementById('appState').textContent='● تطبيق Android · اكتشاف Wi‑Fi تلقائي';document.getElementById('connectionState').textContent='جاهز لفحص الشبكة الحالية';try{const detected=window.NetsoraNative.localNetworkCidr();if(detected){document.getElementById('scanRange').value=detected;document.getElementById('manualRangeWrap').classList.add('hidden')}}catch(e){}}renderAssets();renderHomeInsights();if('serviceWorker'in navigator&&location.protocol==='https:'){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}))}
 </script></body></html>
