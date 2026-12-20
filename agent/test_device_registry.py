@@ -95,6 +95,34 @@ class DeviceRegistryTests(unittest.TestCase):
         self.assertEqual(item["ip"], "")
         self.assertEqual(item["hostname"], "x")
 
+    def test_hostname_placeholder_does_not_hide_identity_alias(self):
+        item = normalize_observation({
+            "hostname": "unknown", "identity": "AP-LIBRARY",
+            "ip": "10.29.0.31"
+        }, "routeros")
+        self.assertEqual(item["hostname"], "AP-LIBRARY")
+
+    def test_highest_classification_confidence_is_preserved(self):
+        devices = merge_observations({
+            "local": [{"ip": "10.29.0.32", "mac": "aa:bb:cc:dd:ee:32",
+                       "confidence": 0.42}],
+            "snmp": [{"ip": "10.29.0.32", "mac": "aa:bb:cc:dd:ee:32",
+                      "confidence": 0.91}]
+        })
+        self.assertEqual(len(devices), 1)
+        self.assertAlmostEqual(devices[0]["confidence"], 0.91)
+
+    def test_documentation_and_shared_address_ranges_are_rejected(self):
+        for address in ("192.0.2.10", "198.51.100.10", "203.0.113.10",
+                        "100.64.0.10", "169.254.1.2", "127.0.0.1"):
+            with self.subTest(address=address):
+                self.assertEqual(normalize_observation(
+                    {"ip": address}, "test")["ip"], "")
+
+    def test_ipv6_is_not_accepted_as_lan_inventory_ip(self):
+        self.assertEqual(normalize_observation(
+            {"ip": "fd00::10"}, "test")["ip"], "")
+
     def test_conflicting_identifiers_are_preserved_without_merging_devices(self):
         devices = merge_observations({
             "routeros": [{"ip": "10.29.0.8", "mac": "aa:bb:cc:dd:ee:ff"}],
