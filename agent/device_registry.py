@@ -23,7 +23,10 @@ def _ip(value: Any) -> str:
     raw = _clean(value)
     try:
         parsed = ipaddress.ip_address(raw)
-        if parsed.version == 4 and parsed.is_private and not parsed.is_loopback:
+        if (parsed.version == 4 and parsed.is_private and not parsed.is_global
+                and not parsed.is_loopback and not parsed.is_link_local
+                and not parsed.is_multicast and not parsed.is_unspecified
+                and not parsed.is_reserved):
             return str(parsed)
     except ValueError:
         pass
@@ -108,7 +111,13 @@ def merge_observations(source_rows: dict[str, list[dict]]) -> list[dict]:
                 continue
             existing = by_mac.get(item["mac"]) if item["mac"] else None
             if existing is None and item["ip"]:
-                existing = by_ip.get(item["ip"])
+                candidate = by_ip.get(item["ip"])
+                # A reused DHCP address with two different valid MACs is a
+                # different device identity, not an alias of the old device.
+                if candidate is not None and (
+                        not candidate.get("mac") or not item["mac"]
+                        or candidate.get("mac") == item["mac"]):
+                    existing = candidate
             if existing is None:
                 existing = {
                     "id": "device-" + str(len(devices) + 1).zfill(4),
