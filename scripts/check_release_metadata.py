@@ -13,6 +13,7 @@ tests = read("agent/test_netsora_agent.py")
 gradle = read("android/app/build.gradle")
 native = read("android/app/src/main/java/com/netsora/ai/MainActivity.java")
 dashboard = read("index.html")
+manifest = read("manifest.webmanifest")
 
 def one(pattern: str, content: str, label: str) -> str:
     match = re.search(pattern, content, re.MULTILINE)
@@ -25,18 +26,22 @@ android_version = one(r"versionName ['\"]([^'\"]+)['\"]", gradle, "Android versi
 version_code = int(one(r"versionCode ([0-9]+)", gradle, "Android versionCode"))
 native_version = one(r'return "([0-9]+[.][0-9]+[.][0-9]+)-android-native";', native, "Android native bridge")
 test_version = one(r'self[.]assertEqual[(]VERSION, "([^"]+)"[)]', tests, "Agent test version")
+manifest_version = one(r'"version": "([^"]+)"', manifest, "PWA manifest version")
 
 checks = {
     "Agent": version,
     "Android Gradle": android_version,
     "Android native bridge": native_version,
     "Agent tests": test_version,
+    "PWA manifest": manifest_version,
 }
 for component, found in checks.items():
     if found != version:
         raise SystemExit(f"Version mismatch: {component}={found}, Agent={version}")
 if version_code < 1:
     raise SystemExit("Android versionCode must be a positive integer.")
+if "0.5.3" in dashboard:
+    raise SystemExit("Dashboard contains a stale 0.5.3 label.")
 if f"v{version}" not in dashboard:
     raise SystemExit(f"Dashboard does not advertise v{version}.")
 print(f"NETSORA release metadata consistent: {version} (Android versionCode {version_code})")
