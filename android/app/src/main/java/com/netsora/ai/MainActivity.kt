@@ -100,11 +100,12 @@ class MainActivity : Activity() {
                                     val printer = (0 until ports.length()).any { ports.optInt(it) == 9100 }
                                     val router = (0 until ports.length()).any { ports.optInt(it) in intArrayOf(8291, 8728, 8729) }
                                     val kind = when { gateway || router -> "راوتر / بوابة"; camera -> "كاميرا / NVR محتمل"; printer -> "طابعة محتملة"; else -> "جهاز شبكة" }
+                                    val mac = readMac(address)
                                     JSONObject().put("ip", address)
                                         .put("hostname", address)
-                                        .put("mac", readMac(address))
-                                        .put("vendor", vendorFromMac(readMac(address)))
-                                        .put("vendor_confidence", if (readMac(address).isNotBlank()) "OUI hint" else "غير متاح")
+                                        .put("mac", mac)
+                                        .put("vendor", vendorFromMac(mac))
+                                        .put("vendor_confidence", if (mac.isNotBlank()) "OUI hint" else "غير متاح")
                                         .put("type", kind)
                                         .put("reachable", true)
                                         .put("open_ports", ports)
@@ -162,7 +163,9 @@ class MainActivity : Activity() {
             return try {
                 val lines = java.io.File("/proc/net/arp").readLines()
                 val line = lines.drop(1).firstOrNull { it.trim().startsWith("$ip ") }
-                line?.trim()?.split(Regex("\\s+"))?.getOrNull(3) ?: ""
+                val mac = line?.trim()?.split(Regex("\\s+"))?.getOrNull(3) ?: ""
+                if (mac.matches(Regex("(?i)([0-9a-f]{2}:){5}[0-9a-f]{2}")) &&
+                    mac.lowercase() != "00:00:00:00:00:00") mac.uppercase() else ""
             } catch (_: Exception) { "" }
         }
     }
