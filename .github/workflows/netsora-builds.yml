@@ -82,6 +82,7 @@ jobs:
           Path("dashboard-inline.js").write_text(scripts[0], encoding="utf-8")
           PY
           node --check dashboard-inline.js
+          node --check sw.js
 
   release-metadata:
     runs-on: ubuntu-latest
