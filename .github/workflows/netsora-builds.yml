@@ -9,6 +9,7 @@ on:
       - 'index.html'
       - 'docs/UPLOAD_KEY_SETUP.md'
       - 'docs/WINDOWS_AGENT_SETUP.md'
+      - 'docs/RELEASE_NOTES_0.5.5.md'
       - '.github/workflows/netsora-builds.yml'
   workflow_dispatch:
 
@@ -57,8 +58,30 @@ jobs:
           PYTHONPATH: agent
         run: python -m unittest discover -s agent -p 'test_*.py' -v
 
+  dashboard-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Extract and syntax-check dashboard JavaScript
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          html = Path("index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script(?:\s[^>]*)?>([\s\S]*?)</script>", html, re.I)
+          if len(scripts) != 1:
+              raise SystemExit(f"Expected one inline application script, found {len(scripts)}")
+          if html.find("</style>") > html.find("</head>") or not html.rstrip().endswith("</html>"):
+              raise SystemExit("Dashboard document/style structure is invalid")
+          Path("dashboard-inline.js").write_text(scripts[0], encoding="utf-8")
+          PY
+          node --check dashboard-inline.js
+
   windows-agent:
-    needs: agent-tests
+    needs: [agent-tests, dashboard-check]
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
