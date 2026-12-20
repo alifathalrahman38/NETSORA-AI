@@ -106,3 +106,17 @@ Automatic discovery is evidence-based, not a promise to support every hardware m
 ## Multi-vendor deployments
 
 Each school/company can use a different mix of firewall/router, switching, Wi-Fi controller, camera/NVR, server/virtualization, storage, UPS and attendance vendors. NETSORA normalizes observations from standards-based discovery and authorized adapters into one device registry. Current implemented integrations are: generic ONVIF WS-Discovery (camera/NVR discovery only, not channel administration), generic SNMPv3 read-only identity/interface inventory, RouterOS read-only API-SSL, and UniFi read-only API. Other brands in `vendor_registry.py` are fingerprint profiles: they can be identified when sysDescr/sysName, LLDP/SSDP/ONVIF or other explicit evidence reveals them, but their proprietary controller/NVR/server APIs are not yet implemented. Exact model, Wi-Fi client count, camera channel state, server health and storage metrics require a supported authenticated adapter and least-privilege credentials. Unknown devices remain unknown rather than receiving guessed model names.
+
+
+## Pluggable adapter framework
+
+The Agent exposes an explicit adapter catalogue through `GET /capabilities`.
+The framework in `adapter_framework.py` separates:
+
+- **Implemented connectors**: RouterOS API-SSL, UniFi read-only API, generic SNMPv3 inventory, ONVIF discovery and SSDP discovery.
+- **Vendor capability profiles**: manufacturer/category profiles that guide detection and future connector selection. A profile is not a working proprietary API connector.
+- **Normalized observations**: adapters can map their permitted fields into a source-tagged common record without inventing missing vendor, model, channel, or client data.
+
+New integrations should register a unique adapter ID, vendor/category coverage, transport, capability list, read-only mode, and required credential field names. Execution is injected by trusted application code; network responses cannot name or dynamically import Python modules. Credentials are request-scoped, are never persisted by this framework, and must not be logged. This release rejects write-capable adapters.
+
+A school or company can therefore have a deployment profile containing any combination of router/firewall, switching, Wi-Fi, camera/NVR, server/virtualization, storage, attendance, printer and UPS devices. The framework advertises which connectors are actually implemented; unsupported vendor APIs remain clearly marked as capability profiles until a tested connector is added.
