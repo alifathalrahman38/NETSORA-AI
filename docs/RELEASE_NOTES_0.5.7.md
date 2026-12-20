@@ -18,6 +18,7 @@
 - JSON export includes app version and backup creation timestamp.
 - Inventory filters now include attendance/biometric devices, printers and records with identity/data conflicts.
 - Network operations summary includes attendance and printer categories.
+- Device inventory now renders 50 records per page with previous/next navigation, reducing DOM work on school-scale networks with 1,000+ devices.
 
 ## Release alignment
 - Dashboard, Agent and Android native bridge: 0.5.7.
