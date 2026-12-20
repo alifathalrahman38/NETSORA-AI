@@ -280,8 +280,34 @@ class Handler(BaseHTTPRequestHandler):
                     "evidence": ["هوية الراوتر جُمعت عبر RouterOS API-SSL"]
                 })
                 canonical = merge_observations({"routeros": router_rows})
+                # RouterOS interface byte counters are cumulative snapshots.
+                # They are not Mbps until two timestamped samples are compared.
+                traffic_interfaces = []
+                for row in inventory.get("interfaces", []):
+                    rx = row.get("rx-byte")
+                    tx = row.get("tx-byte")
+                    if rx is None and tx is None:
+                        continue
+                    try:
+                        rx_bytes = max(0, int(rx or 0))
+                        tx_bytes = max(0, int(tx or 0))
+                    except (TypeError, ValueError):
+                        continue
+                    traffic_interfaces.append({
+                        "name": row.get("name", ""),
+                        "type": row.get("type", ""),
+                        "running": row.get("running", ""),
+                        "disabled": row.get("disabled", ""),
+                        "rx_bytes": rx_bytes,
+                        "tx_bytes": tx_bytes,
+                    })
                 return self.send_json(200, {"router": inventory, "devices": router_rows,
                     "canonical_devices": canonical, "device_count": len(canonical),
+                    "traffic": {"source": "RouterOS interface counters",
+                        "unit": "bytes", "sampled_at": int(time.time()),
+                        "rate_available": False,
+                        "note": "Mbps requires comparison of at least two timestamped counter samples.",
+                        "interfaces": traffic_interfaces},
                     "host": host, "transport": "API-SSL", "read_only": True,
                     "credential_storage": "none"})
             if self.path == "/unifi/inventory":
