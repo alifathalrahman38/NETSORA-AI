@@ -10,6 +10,7 @@ from unifi import UniFiClient, validate_controller_host
 from snmpv3 import SNMPv3Client, validate_snmp_target
 from discovery_protocols import discover_multicast
 from adapter_framework import DEFAULT_REGISTRY
+from deployment_profiles import validate_profile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 VERSION = "0.5.8"
@@ -230,6 +231,7 @@ def capabilities_payload() -> dict:
             "registry": "adapter_framework.py",
             "mode": "read_only",
             "credential_storage": "none",
+            "deployment_profiles": {"supported": True, "validation_endpoint": "POST /profiles/validate", "persistent_storage": False},
             "adapters": DEFAULT_REGISTRY.list(),
             "implemented_connectors": [row["id"] for row in DEFAULT_REGISTRY.list(implemented_only=True)],
             "note": "Vendor capability profiles are not proprietary API integrations. Only adapters marked implemented are executable."
@@ -317,7 +319,7 @@ class Handler(BaseHTTPRequestHandler):
         origin = self.headers.get("Origin", "")
         if not validate_agent_origin(origin):
             return self.send_json(403, {"error": "A trusted NETSORA UI Origin is required."})
-        if self.path not in ("/discover", "/monitor", "/routeros/inventory", "/unifi/inventory", "/snmpv3/inventory", "/inventory/merge"):
+        if self.path not in ("/discover", "/monitor", "/routeros/inventory", "/unifi/inventory", "/snmpv3/inventory", "/inventory/merge", "/profiles/validate"):
             return self.send_json(404, {"error": "Not found"})
         try:
             raw_size = self.headers.get("Content-Length")
@@ -335,6 +337,11 @@ class Handler(BaseHTTPRequestHandler):
             data = json.loads(raw_body or b"{}")
             if not isinstance(data, dict):
                 return self.send_json(400, {"error": "JSON request body must be an object."})
+            if self.path == "/profiles/validate":
+                profile = validate_profile(data.get("profile", {}))
+                return self.send_json(200, {"profile": profile,
+                    "validated": True, "persistent_storage": False,
+                    "note": "Profile configuration is validated in memory only; credentials are not accepted or stored."})
             if self.path == "/inventory/merge":
                 sources = data.get("sources")
                 if not isinstance(sources, dict) or len(sources) > 12:
