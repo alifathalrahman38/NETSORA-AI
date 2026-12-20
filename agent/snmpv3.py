@@ -30,58 +30,13 @@ class SNMPv3Error(Exception):
 
 
 def classify_snmp_identity(identity: dict) -> dict:
-    """Infer vendor and broad role only from explicit SNMP identity strings."""
-    description = str(identity.get("sysDescr", "") or "").strip()
-    object_id = str(identity.get("sysObjectID", "") or "").strip()
-    name = str(identity.get("sysName", "") or "").strip()
-    evidence_text = " ".join((description, object_id, name)).lower()
-    vendors = (
-        ("MikroTik", ("mikrotik", "routeros")),
-        ("Ubiquiti", ("ubiquiti", "unifi")),
-        ("Cisco", ("cisco",)),
-        ("Huawei", ("huawei",)),
-        ("Hikvision", ("hikvision",)),
-        ("Dahua", ("dahua",)),
-        ("Aruba", ("aruba", "hewlett packard enterprise")),
-        ("TP-Link", ("tp-link", "tplink")),
-        ("ZKTeco", ("zkteco",)),
-        ("Axis", ("axis communications", "axis network camera")),
-        ("Uniview", ("uniview", "unv")),
-        ("Hanwha Vision", ("hanwha", "wisenet")),
-        ("Bosch", ("bosch security",)),
-        ("Vivotek", ("vivotek",)),
-        ("Reolink", ("reolink",)),
-        ("Ruckus", ("ruckus",)),
-        ("Ruijie", ("ruijie", "rey ee")),
-        ("Cambium", ("cambium",)),
-        ("Grandstream", ("grandstream",)),
-        ("Fortinet", ("fortinet", "fortigate")),
-        ("Juniper", ("juniper",)),
-        ("Netgear", ("netgear",)),
-        ("Zyxel", ("zyxel",)),
-        ("D-Link", ("d-link", "dlink")),
-    )
-    vendor = next((label for label, terms in vendors
-                   if any(term in evidence_text for term in terms)), "")
-    role = "جهاز شبكة عبر SNMP"
-    if any(term in evidence_text for term in (
-            "hikvision", "dahua", "axis", "uniview", "hanwha", "wisenet",
-            "bosch security", "vivotek", "reolink", "network video recorder")):
-        role = "كاميرا أو NVR محتمل"
-    elif "zkteco" in evidence_text:
-        role = "جهاز حضور/بصمة محتمل"
-    elif any(term in evidence_text for term in (
-            "wireless access point", "wlan", "wifi", "wi-fi", "access point")):
-        role = "نقطة وصول Wi-Fi محتملة"
-    elif vendor in ("MikroTik", "Ubiquiti", "Cisco", "Huawei", "Aruba", "TP-Link",
-                    "Ruckus", "Ruijie", "Cambium", "Fortinet", "Juniper", "Netgear",
-                    "Zyxel", "D-Link"):
-        role = "راوتر أو سويتش أو نقطة وصول"
-    model = description[:160] if description else ""
-    confidence = 0.85 if vendor else 0.55
-    evidence = [value for value in (description, object_id) if value]
-    return {"vendor": vendor, "model": model, "device_type": role,
-            "confidence": confidence, "evidence": evidence}
+    """Use the shared extensible vendor registry; exact model remains source text."""
+    try:
+        from vendor_registry import classify_identity
+    except ImportError:
+        from .vendor_registry import classify_identity
+    return classify_identity(identity)
+
 
 def parse_interface_varbinds(varbinds) -> list[dict]:
     """Group standard IF-MIB ifTable columns into readable interface records."""
