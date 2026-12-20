@@ -267,6 +267,35 @@ section[id]{scroll-margin-top:90px}
 .topology-observed-device{max-width:100%;padding:7px 9px;border:1px solid #28516e;border-radius:8px;background:#102b43;color:#dcefff;font:inherit;font-size:10px;cursor:pointer;overflow-wrap:anywhere}
 .topology-observed-device:hover{border-color:#58c7f3;background:#163a56}
 
+
+/* NETSORA visual topology and live service inventory */
+.network-map.netsora-tree-map{display:block;min-height:0;padding:18px 14px;background:radial-gradient(ellipse at 50% 0%,#10345255,transparent 65%),#091522;overflow:hidden}
+.netsora-tree-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 18px;color:#e8f6ff;font-size:13px}
+.netsora-tree-heading small{font-size:10px;color:#91abc2;text-align:left}
+.netsora-tree-root{position:relative;display:grid;justify-items:center;gap:6px;width:min(250px,90%);margin:0 auto;padding:13px;border:1px solid #318ab3;border-radius:12px;background:linear-gradient(145deg,#123d5c,#14233b);box-shadow:0 0 25px #087eaf25;cursor:pointer}
+.netsora-tree-root>span{font-size:25px;color:#55d6ff}.netsora-tree-root b{font-size:13px}.netsora-tree-root small{font-size:10px;color:#a5c4da}
+.netsora-tree-trunk{height:26px;width:2px;margin:auto;background:linear-gradient(#42cfff,#5678aa)}
+.netsora-tree-branches{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.netsora-tree-branches:before{content:"";position:absolute;top:0;left:12.5%;right:12.5%;height:2px;background:#36516a}
+.netsora-tree-branch{position:relative;min-width:0;padding-top:2px}
+.netsora-tree-stem{position:absolute;top:0;left:50%;height:16px;width:2px;background:var(--branch);opacity:.9}
+.netsora-tree-branch-title{display:flex;align-items:center;justify-content:center;gap:7px;min-height:42px;margin-top:14px;padding:8px 5px;border:1px solid color-mix(in srgb,var(--branch) 55%,#24384a);border-radius:9px;background:color-mix(in srgb,var(--branch) 13%,#101c2a);color:#eef7ff}
+.netsora-tree-branch-title span{color:var(--branch);font-size:17px}.netsora-tree-branch-title b{font-size:11px}.netsora-tree-branch-title small{font-size:9px;color:#a6b9ca}
+.netsora-tree-branch-devices{display:grid;gap:7px;padding-top:9px}
+.netsora-tree-device{display:flex;align-items:center;gap:7px;width:100%;min-width:0;padding:8px 7px;border:1px solid #2b4053;border-right:3px solid var(--branch);border-radius:8px;background:#111e2c;color:#edf6ff;text-align:right;cursor:pointer}
+.netsora-tree-device:hover{border-color:var(--branch);background:#172b3d}
+.netsora-tree-glyph{display:grid;place-items:center;flex:0 0 27px;height:27px;border-radius:7px;background:#20364a;color:var(--branch);font-size:15px}
+.netsora-tree-copy{display:grid;gap:3px;min-width:0;flex:1}.netsora-tree-copy b{font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.netsora-tree-copy small{font-size:8px;color:#9db0c2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.netsora-tree-state{flex:0 0 7px;width:7px;height:7px;border-radius:50%;background:#778899}.netsora-tree-state.up{background:#39d69a;box-shadow:0 0 8px #39d69a99}.netsora-tree-state.down{background:#ffbd55}
+.netsora-tree-empty,.netsora-tree-more{padding:9px 5px;color:#8299ae;text-align:center;font-size:9px}
+.netsora-tree-footnote{margin:13px 0 0;color:#8ca5bb;font-size:9px;line-height:1.8}
+.netsora-services-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+.netsora-service-card{display:flex;align-items:center;gap:12px;padding:13px;border:1px solid #2b4053;border-radius:10px;background:#111e2c}
+.netsora-service-icon{display:grid;place-items:center;flex:0 0 38px;height:38px;border-radius:9px;background:#26334d;color:#a9caff;font-size:20px}
+.netsora-service-card>div{display:grid;gap:4px;min-width:0}.netsora-service-card b{font-size:11px}.netsora-service-card strong{font-size:13px;color:#55dca6}.netsora-service-card small{font-size:9px;color:#8da4b8;line-height:1.6}
+.netsora-service-note{grid-column:1/-1;margin:0;color:#8da4b8;font-size:9px;line-height:1.8}
+@media(max-width:760px){.network-map.netsora-tree-map{padding:12px 8px}.netsora-tree-branches{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.netsora-tree-branches:before{display:none}.netsora-tree-stem{height:12px}.netsora-tree-branch-title{margin-top:12px;flex-wrap:wrap}.netsora-tree-heading{align-items:flex-start;flex-direction:column}.netsora-services-summary{grid-template-columns:1fr}.netsora-tree-copy b{font-size:9px}}
+
 </style>
 </head>
 <body><main class="shell">
@@ -752,4 +781,4 @@ document.getElementById('importAssetsBtn').addEventListener('click',()=>document
  a.href=url;a.download='netsora-assets.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 });
 if(window.NetsoraNative){document.getElementById('appState').textContent='● تطبيق Android · اكتشاف Wi‑Fi تلقائي';document.getElementById('connectionState').textContent='جاهز لفحص الشبكة الحالية';try{const detected=window.NetsoraNative.localNetworkCidr();if(detected){document.getElementById('scanRange').value=detected;document.getElementById('manualRangeWrap').classList.add('hidden')}}catch(e){}}renderAssets();renderHomeInsights();if('serviceWorker'in navigator&&location.protocol==='https:'){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}))}
-</script></body></html>
+</script><script src="./assets/netsora-dashboard-completion.js"></script></body></html>
