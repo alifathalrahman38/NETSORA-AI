@@ -298,11 +298,47 @@ class Handler(BaseHTTPRequestHandler):
                         "type": row.get("type", ""),
                         "running": row.get("running", ""),
                         "disabled": row.get("disabled", ""),
+                        "mac_address": row.get("mac-address", ""),
+                        "mtu": row.get("mtu", ""),
+                        "actual_mtu": row.get("actual-mtu", ""),
+                        "comment": row.get("comment", ""),
                         "rx_bytes": rx_bytes,
                         "tx_bytes": tx_bytes,
                     })
+                # Build a compact, factual port inventory from RouterOS interface
+                # and bridge-port tables. Missing values remain empty; no speed
+                # or VLAN is inferred when RouterOS did not return it.
+                bridge_port_rows = inventory.get("bridge_ports", [])
+                bridge_hosts = inventory.get("bridge_hosts", [])
+                port_inventory = []
+                for row in inventory.get("interfaces", []):
+                    name = row.get("name", "")
+                    configured = [p for p in bridge_port_rows
+                                  if p.get("interface", "") == name]
+                    learned = [h for h in bridge_hosts
+                               if h.get("on-interface", "") == name]
+                    port_inventory.append({
+                        "name": name,
+                        "type": row.get("type", ""),
+                        "running": row.get("running", ""),
+                        "disabled": row.get("disabled", ""),
+                        "mac_address": row.get("mac-address", ""),
+                        "mtu": row.get("mtu", ""),
+                        "actual_mtu": row.get("actual-mtu", ""),
+                        "comment": row.get("comment", ""),
+                        "bridge": configured[0].get("bridge", "") if configured else "",
+                        "pvid": configured[0].get("pvid", "") if configured else "",
+                        "hw_offload": configured[0].get("hw", "") if configured else "",
+                        "learned_mac_count": len(learned),
+                        "rx_bytes": next((x["rx_bytes"] for x in traffic_interfaces
+                                          if x["name"] == name), None),
+                        "tx_bytes": next((x["tx_bytes"] for x in traffic_interfaces
+                                          if x["name"] == name), None),
+                    })
                 return self.send_json(200, {"router": inventory, "devices": router_rows,
                     "canonical_devices": canonical, "device_count": len(canonical),
+                    "port_inventory": port_inventory,
+                    "port_count": len(port_inventory),
                     "traffic": {"source": "RouterOS interface counters",
                         "unit": "bytes", "sampled_at": int(time.time()),
                         "rate_available": False,
