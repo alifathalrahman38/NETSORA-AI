@@ -141,7 +141,7 @@ def _valid_unicast_mac(value: str) -> str:
     if not re.fullmatch(r"(?:[0-9a-f]{2}:){5}[0-9a-f]{2}", mac):
         return ""
     octets = bytes(int(part, 16) for part in mac.split(":"))
-    if octets == b"\\x00" * 6 or octets == b"\\xff" * 6 or octets[0] & 0x01:
+    if not any(octets) or all(part == 0xff for part in octets) or octets[0] & 0x01:
         return ""
     return mac
 
