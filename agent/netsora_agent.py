@@ -9,6 +9,7 @@ from device_registry import merge_observations
 from unifi import UniFiClient, validate_controller_host
 from snmpv3 import SNMPv3Client, validate_snmp_target
 from discovery_protocols import discover_multicast
+from adapter_framework import DEFAULT_REGISTRY
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 VERSION = "0.5.8"
@@ -225,6 +226,14 @@ def capabilities_payload() -> dict:
     return {
         "discovery": ["icmp", "arp", "reverse_dns", "tcp_fingerprint",
                        "onvif_ws_discovery", "ssdp", "snmpv3_identity"],
+        "adapter_framework": {
+            "registry": "adapter_framework.py",
+            "mode": "read_only",
+            "credential_storage": "none",
+            "adapters": DEFAULT_REGISTRY.list(),
+            "implemented_connectors": [row["id"] for row in DEFAULT_REGISTRY.list(implemented_only=True)],
+            "note": "Vendor capability profiles are not proprietary API integrations. Only adapters marked implemented are executable."
+        },
         "vendor_fingerprints": {
             "registry": "vendor_registry.py",
             "camera_vendors": ["Hikvision", "Dahua", "Axis", "Uniview", "Hanwha Vision",
