@@ -362,7 +362,7 @@ section[id]{scroll-margin-top:90px}
 </section>
 <nav class="nav"><button class="btn active" data-tab="home"><span>الرئيسية</span></button><button class="btn" data-tab="inventory"><span>الأجهزة</span></button><button class="btn" data-tab="discovery"><span>الاكتشاف</span></button><button class="btn" data-tab="diagnostics"><span>التشخيص</span></button><button class="btn" data-tab="security"><span>الأمان</span></button></nav>
 <section id="home">
-<div class="grid"><div class="metric"><div class="label">إجمالي الأجهزة</div><strong id="assetCount">0</strong><small>الأجهزة المسجلة والمكتشفة</small></div><div class="metric"><div class="label">الأجهزة المكتشفة</div><strong id="liveCount">—</strong><small>نتائج آخر فحص فعلي</small></div><div class="metric"><div class="label">الأجهزة المستجيبة</div><strong id="monOnline">0</strong><small>حالة Ping المسجلة</small></div><div class="metric"><div class="label">حالة المحرك</div><strong class="warn" id="connectionState">غير متصل</strong><small>حالة اتصال NETSORA Agent</small></div></div>
+<div class="grid"><div class="metric"><div class="label">إجمالي الأجهزة</div><strong id="assetCount">0</strong><small>الأجهزة المسجلة والمكتشفة</small></div><div class="metric"><div class="label">نقاط الوصول</div><strong id="accessPointCount">0</strong><small>أجهزة Wi-Fi المرصودة</small></div><div class="metric"><div class="label">الكاميرات وأنظمة NVR</div><strong id="cameraCount">0</strong><small>أجهزة المراقبة المرصودة</small></div><div class="metric"><div class="label">صحة الشبكة</div><strong id="networkHealth">—</strong><small id="networkHealthNote">بانتظار فحص الأجهزة</small></div></div>
 <section class="ops-grid" aria-label="مراقبة الشبكة والتحليلات">
 <div class="panel ops-map"><div class="head"><h3>خريطة الشبكة والأجهزة</h3><span class="tag" id="mapDeviceCount">0 جهاز مرصود</span></div>
 <div class="map-toolbar"><span class="hint">عرض مبني على الأجهزة المكتشفة أو المسجلة فعلياً</span><button class="btn" onclick="showTab('discovery')">＋ اكتشاف</button></div>
@@ -466,6 +466,14 @@ renderPortAlerts();
 function renderHomeInsights(){
  const assets=getAssets(),map=document.getElementById('networkMap');if(!map)return;
  const count=assets.length,online=assets.filter(x=>(x.pingStatus||'').startsWith('يرد')).length;
+ const accessPoints=assets.filter(x=>/نقطة وصول|access.?point|wireless.?ap|wi.?fi/i.test([x.type,x.model,x.name].filter(Boolean).join(' '))).length;
+ const cameras=assets.filter(x=>/كاميرا|camera|nvr|dvr|مسجل فيديو/i.test([x.type,x.model,x.name].filter(Boolean).join(' '))).length;
+ const health=count?Math.round(online/count*100):null;
+ const apEl=document.getElementById('accessPointCount'),cameraEl=document.getElementById('cameraCount'),healthEl=document.getElementById('networkHealth'),healthNote=document.getElementById('networkHealthNote');
+ if(apEl)apEl.textContent=accessPoints.toLocaleString('en-US');
+ if(cameraEl)cameraEl.textContent=cameras.toLocaleString('en-US');
+ if(healthEl){healthEl.textContent=health===null?'—':health.toFixed(1)+'%';healthEl.className=health===null?'warn':health>=95?'ok':health>=80?'':'warn'}
+ if(healthNote)healthNote.textContent=count?online+' من '+count+' جهاز يرد على Ping':'بانتظار فحص الأجهزة';
  const groups=new Map();assets.forEach(a=>{const type=a.type||'نوع غير محدد';if(!groups.has(type))groups.set(type,[]);groups.get(type).push(a)});
  document.getElementById('mapDeviceCount').textContent=count+' جهاز مرصود';
  document.getElementById('monOnline').textContent=online;document.getElementById('monitorMonOnline').textContent=online;document.getElementById('monUnknown').textContent=Math.max(0,count-online);document.getElementById('monTotal').textContent=count;
@@ -705,8 +713,7 @@ document.getElementById('saveAsset').addEventListener('click',()=>{const name=do
 document.getElementById('clearForm').addEventListener('click',()=>['assetName','assetHost','assetSite'].forEach(id=>document.getElementById(id).value=''));
 async function agentRequest(path,options={}){const timeoutMs=options.timeoutMs||5000;delete options.timeoutMs;const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs);try{const res=await fetch(AGENT+path,{...options,signal:controller.signal,headers:{'Content-Type':'application/json',...(options.headers||{})}});if(!res.ok){let detail='';try{const body=await res.json();detail=body.error||''}catch{}throw new Error('HTTP '+res.status+(detail?' — '+detail:''))}return await res.json()}finally{clearTimeout(timer)}}
 function setAgentConnection(connected,version=''){
- const state=document.getElementById('connectionState'),badge=document.getElementById('appState');
- if(state){state.textContent=connected?'متصل':'غير متصل';state.className=connected?'ok':'warn'}
+ const badge=document.getElementById('appState');
  if(badge){badge.textContent=connected?'● NETSORA Agent متصل'+(version?' · '+version:''):'● محرك الاكتشاف غير متصل';badge.style.color=connected?'#39c98a':'#f4bd55'}
 }
 document.getElementById('checkAgent').addEventListener('click',async()=>{
