@@ -45,7 +45,7 @@ public class MainActivity extends Activity {
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private static final String HOME = "https://appassets.androidplatform.net/assets/netsora/index.html";
     private WebViewAssetLoader assetLoader;
-    private static final int[] PORTS = {80, 443, 22, 139, 445, 554, 8291, 9100, 3389, 5000, 5001, 515, 631, 8080, 8443, 4370, 37777, 8000, 34567, 8728, 8729};
+    private static final int[] PORTS = {21, 22, 23, 53, 80, 81, 443, 445, 554, 515, 631, 1883, 3389, 4370, 5000, 5001, 5900, 8000, 8001, 8080, 8081, 8443, 8883, 9000, 9100, 10000, 8291, 8728, 8729, 37777, 34567};
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -93,7 +93,7 @@ public class MainActivity extends Activity {
     }
 
     private class NativeBridge {
-        @JavascriptInterface public String version() { return "0.5.8-android-native"; }
+        @JavascriptInterface public String version() { return "0.5.9-android-native"; }
 
         @JavascriptInterface public String localNetworkCidr() {
             // Prefer Android's actual active Wi-Fi network over interface-name guesses.
@@ -225,6 +225,18 @@ public class MainActivity extends Activity {
                             d.put("mac", arp.containsKey(ip) ? arp.get(ip) : "");
                             d.put("mac_status", arp.containsKey(ip) ? "مستخرج من جدول الجيران" : "Android حجب قراءة MAC؛ يلزم Agent أو ARP من الراوتر");
                             d.put("vendor", arp.containsKey(ip) ? vendorFromMac(arp.get(ip)) : "غير متاح دون MAC");
+                            d.put("manufacturer", arp.containsKey(ip) ? vendorFromMac(arp.get(ip)) : "");
+                            d.put("manufacturer_status", arp.containsKey(ip) ? "تقدير من بادئة MAC (OUI)، وليس إثباتاً للطراز" : "لم يتوفر MAC لتحديد الشركة");
+                            d.put("model", "");
+                            d.put("model_status", "لم يتم جلب رقم الطراز من واجهة الجهاز أو SNMP بعد");
+                            d.put("os", "");
+                            d.put("os_status", "لم يتم التعرف على نظام التشغيل");
+                            JSONArray sources = new JSONArray();
+                            sources.put("فحص IPv4 محلي");
+                            if (arp.containsKey(ip)) sources.put("جدول ARP/الجيران");
+                            if (hostname != null && !hostname.isEmpty()) sources.put("DNS عكسي");
+                            if (open.length() > 0) sources.put("منافذ TCP المستجيبة");
+                            d.put("discovery_sources", sources);
                             d.put("type", type);
                             d.put("confidence", open.length() > 0 ? 0.55 : 0.2);
                             d.put("open_ports", open);
@@ -285,6 +297,15 @@ public class MainActivity extends Activity {
                     device.put("mac", mac);
                     device.put("mac_status", "مستخرج من جدول الجيران بعد الفحص");
                     device.put("vendor", vendor);
+                    device.put("manufacturer", vendor);
+                    device.put("manufacturer_status", "تقدير من بادئة MAC (OUI)، وليس إثباتاً للطراز");
+                    device.put("model", "");
+                    device.put("model_status", "لم يتم جلب رقم الطراز من واجهة الجهاز أو SNMP بعد");
+                    device.put("os", "");
+                    device.put("os_status", "لم يتم التعرف على نظام التشغيل");
+                    JSONArray sources = new JSONArray();
+                    sources.put("جدول ARP/الجيران");
+                    device.put("discovery_sources", sources);
                     device.put("type", type);
                     device.put("confidence", 0.45);
                     device.put("open_ports", new JSONArray());
