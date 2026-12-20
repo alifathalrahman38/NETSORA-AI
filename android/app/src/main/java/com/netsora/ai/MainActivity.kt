@@ -103,7 +103,8 @@ class MainActivity : Activity() {
                                     JSONObject().put("ip", address)
                                         .put("hostname", address)
                                         .put("mac", readMac(address))
-                                        .put("vendor", "غير معروف")
+                                        .put("vendor", vendorFromMac(readMac(address)))
+                                        .put("vendor_confidence", if (readMac(address).isNotBlank()) "OUI hint" else "غير متاح")
                                         .put("type", kind)
                                         .put("reachable", true)
                                         .put("open_ports", ports)
@@ -135,6 +136,28 @@ class MainActivity : Activity() {
             intToIp(wm.dhcpInfo.gateway)
         } catch (_: Exception) { "" }
 
+        // OUI is a manufacturer hint, never an exact model identification.
+        private fun vendorFromMac(mac: String): String {
+            if (mac.isBlank()) return "غير متاح من الهاتف"
+            val oui = mac.uppercase().replace('-', ':').take(8)
+            return when (oui) {
+                "00:0C:42", "2C:C8:1B", "4C:5E:0C" -> "MikroTik"
+                "18:E8:29", "24:5A:4C", "FC:EC:DA", "68:D7:9A" -> "Ubiquiti"
+                "F4:F2:6D", "50:C7:BF", "C0:06:C3" -> "TP-Link"
+                "00:1B:11", "48:46:FB", "AC:CF:85" -> "Huawei"
+                "00:1E:49", "3C:2C:30" -> "Dell"
+                "00:1A:A0", "3C:D9:2B" -> "HP"
+                "00:11:32" -> "Synology"
+                "00:18:AE", "44:19:B6", "BC:AD:28", "80:7D:3A" -> "Hikvision"
+                "A4:14:37", "3C:EF:8C", "00:12:16", "E0:50:8B" -> "Dahua"
+                "00:1B:09", "00:25:84" -> "Cisco"
+                "00:1E:58", "1C:7E:E5" -> "D-Link"
+                "00:1B:2F", "20:E5:2A" -> "Netgear"
+                "00:26:CB" -> "Apple"
+                "00:0A:F5", "3C:52:82" -> "Intel"
+                else -> "شركة غير محددة (OUI)"
+            }
+        }
         private fun readMac(ip: String): String {
             return try {
                 val lines = java.io.File("/proc/net/arp").readLines()
