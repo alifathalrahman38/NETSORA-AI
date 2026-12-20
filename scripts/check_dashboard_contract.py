@@ -35,6 +35,12 @@ checks = {
     "inventory pagination": "INVENTORY_PAGE_SIZE=50" in html and "pageRows=a.slice(" in html,
     "topology progressive expansion": "MAP_GROUP_PAGE_SIZE=12" in html and "mapGroupVisible[key]=visible+MAP_GROUP_PAGE_SIZE" in html,
     "topology expansion controls": "topology-load-more" in html and "عرض المزيد" in html,
+
+    "observed topology renderer": "function renderObservedSegments(map,assets)" in html and "renderObservedSegments(map,assets)" in html,
+    "LLDP/MNDP neighbor identity mapping": "neighborIdentity:item.neighbor_identity" in html and "neighborIdentity:d.neighbor_identity" in html,
+    "observed neighbor relationship display": "جيران LLDP / MNDP المرصودون" in html and "neighborPlatform:item.neighbor_platform" in html,
+    "bridge and VLAN evidence grouping": "bridgePortBridge:item.bridge_port_bridge" in html and "x.vlan?'VLAN '+x.vlan" in html,
+    "topology avoids invented physical links": "لا تمثل هذه البيانات بالضرورة كل الوصلات الفيزيائية" in html,
     "large inventory monitoring batches": "slice(0,2046)" in html and "const batchSize=100" in html and "offset+=batchSize" in html,
     "monitoring progress feedback": "تحديث المراقبة:" in html and "اكتمل جزئياً." in html,
     "first monitoring baseline history": "بدأت المراقبة — الجهاز يستجيب" in html,
