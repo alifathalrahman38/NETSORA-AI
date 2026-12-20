@@ -10,6 +10,13 @@ import ipaddress
 import re
 from typing import Any
 
+# IPv4 ranges reserved for documentation, benchmarking, and shared CGNAT.
+# They must never be treated as live LAN device identities.
+NON_DEVICE_IPV4_RANGES = tuple(ipaddress.ip_network(value) for value in (
+    "192.0.2.0/24", "198.51.100.0/24", "203.0.113.0/24",
+    "100.64.0.0/10", "198.18.0.0/15",
+))
+
 def _clean(value: Any) -> str:
     return str(value).strip() if value is not None else ""
 
@@ -26,7 +33,8 @@ def _ip(value: Any) -> str:
         if (parsed.version == 4 and parsed.is_private and not parsed.is_global
                 and not parsed.is_loopback and not parsed.is_link_local
                 and not parsed.is_multicast and not parsed.is_unspecified
-                and not parsed.is_reserved):
+                and not parsed.is_reserved
+                and not any(parsed in network for network in NON_DEVICE_IPV4_RANGES)):
             return str(parsed)
     except ValueError:
         pass
