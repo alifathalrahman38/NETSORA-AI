@@ -3,7 +3,7 @@
 Python 3.10+, standard library only. Binds to loopback; scans at most one /21.
 """
 from __future__ import annotations
-import concurrent.futures, importlib.util, ipaddress, json, platform, re, socket, subprocess, time
+import concurrent.futures, importlib.util, ipaddress, json, platform, re, socket, subprocess, time, struct
 from routeros import RouterOSClient, validate_router_host, validate_router_port
 from device_registry import merge_observations
 from unifi import UniFiClient, validate_controller_host
@@ -119,6 +119,63 @@ def probe(ip: str) -> dict:
     return {"ip": ip, "hostname": hostname, "mac": "", "open_ports": opened,
             "type": "بانتظار مطابقة البصمة", "vendor": "غير معروف",
             "confidence": 0.0, "evidence": []}
+
+def detect_local_networks() -> list[dict]:
+    """Detect usable private IPv4 networks from local interfaces."""
+    found = {}
+    if platform.system().lower() == "windows":
+        try:
+            raw = subprocess.check_output(["ipconfig"], text=True, errors="ignore", timeout=4)
+            pairs = re.findall(r"IPv4[^:\\r\\n]*:\\s*([0-9.]+).*?Subnet Mask[^:\\r\\n]*:\\s*([0-9.]+)", raw, re.I | re.S)
+            for address, mask in pairs:
+                try:
+                    net = ipaddress.ip_network(f"{address}/{mask}", strict=False)
+                    if net.version == 4 and net.is_private and net.prefixlen >= 21:
+                        found[str(net)] = {"cidr": str(net), "local_ip": address, "interface": "Windows"}
+                except ValueError:
+                    continue
+        except (OSError, subprocess.SubprocessError):
+            pass
+    else:
+        try:
+            import fcntl
+            for _, name in socket.if_nameindex():
+                sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+                try:
+                    packed = struct.pack("256s", name.encode()[:15])
+                    address = socket.inet_ntoa(fcntl.ioctl(sock.fileno(), 0x8915, packed)[20:24])
+                    mask = socket.inet_ntoa(fcntl.ioctl(sock.fileno(), 0x891B, packed)[20:24])
+                    net = ipaddress.ip_network(f"{address}/{mask}", strict=False)
+                    if net.version == 4 and net.is_private and net.prefixlen >= 21:
+                        found[str(net)] = {"cidr": str(net), "local_ip": address, "interface": name}
+                except (OSError, ValueError):
+                    continue
+                finally:
+                    sock.close()
+        except (ImportError, OSError):
+            pass
+    return sorted(found.values(), key=lambda row: (row["interface"], row["cidr"]))
+
+
+def auto_detect_network() -> str:
+    networks = detect_local_networks()
+    if not networks:
+        raise ValueError("لم أستطع تحديد شبكة IPv4 تلقائياً. تأكد أن Agent يعمل على جهاز متصل بالشبكة.")
+    route_ip = ""
+    try:
+        probe_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        probe_sock.connect(("192.0.2.1", 80))
+        route_ip = probe_sock.getsockname()[0]
+        probe_sock.close()
+    except OSError:
+        pass
+    selected = [row for row in networks if row["local_ip"] == route_ip]
+    if len(selected) == 1:
+        return selected[0]["cidr"]
+    if len(networks) == 1:
+        return networks[0]["cidr"]
+    raise ValueError("تم العثور على أكثر من شبكة. اختر واجهة الشبكة المطلوبة.")
+
 
 def validate_network(cidr: str):
     network = ipaddress.ip_network(cidr, strict=False)
@@ -313,6 +370,9 @@ class Handler(BaseHTTPRequestHandler):
                 "status": "ready", "uptime_seconds": max(0, int(time.monotonic() - AGENT_STARTED_AT))})
         if self.path == "/capabilities":
             return self.send_json(200, capabilities_payload())
+        if self.path == "/local-networks":
+            networks = detect_local_networks()
+            return self.send_json(200, {"networks": networks, "count": len(networks), "auto_scan_available": len(networks) == 1})
         self.send_json(404, {"error": "Not found"})
     def do_POST(self):
         if not self.host_allowed(): return
@@ -489,7 +549,8 @@ class Handler(BaseHTTPRequestHandler):
                     "credential_storage": "none"})
             if data.get("profile") == "snmp":
                 return self.send_json(501, {"error": "SNMPv3 adapter is not available yet. Choose basic discovery; no SNMP credentials were used."})
-            results = discover(str(data.get("cidr", "")))
+            cidr = str(data.get("cidr", "")).strip() or auto_detect_network()
+            results = discover(cidr)
             return self.send_json(200, {"devices": results, "count": len(results), "timestamp": int(time.time())})
         except (ValueError, json.JSONDecodeError, UnicodeDecodeError) as exc:
             return self.send_json(400, {"error": str(exc) or "Invalid request body."})
