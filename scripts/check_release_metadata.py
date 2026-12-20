@@ -15,7 +15,7 @@ native = read("android/app/src/main/java/com/netsora/ai/MainActivity.java")
 dashboard = read("index.html")
 
 def one(pattern: str, content: str, label: str) -> str:
-    match = re.search(pattern, content)
+    match = re.search(pattern, content, re.MULTILINE)
     if not match:
         raise SystemExit(f"Missing release metadata: {label}")
     return match.group(1)
