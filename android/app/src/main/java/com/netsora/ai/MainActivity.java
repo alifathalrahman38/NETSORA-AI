@@ -232,10 +232,12 @@ public class MainActivity extends Activity {
         // Refresh ARP after probes: successful TCP connections may have populated the kernel cache.
         final Map<String, String> refreshedArp = readArpTable();
         synchronized (devices) {
+            java.util.HashSet<String> recordedIps = new java.util.HashSet<>();
             for (int i = 0; i < devices.length(); i++) {
                 JSONObject device = devices.optJSONObject(i);
                 if (device == null) continue;
                 String ip = device.optString("ip", "");
+                recordedIps.add(ip);
                 String mac = refreshedArp.get(ip);
                 if (mac != null && !mac.isEmpty()) {
                     try {
@@ -251,6 +253,35 @@ public class MainActivity extends Activity {
                         }
                     } catch (org.json.JSONException ignored) {}
                 }
+            }
+            // Some devices block ICMP and all probed TCP ports but still appear in
+            // Android's neighbour cache. Include those ARP-only observations too.
+            for (Map.Entry<String, String> entry : refreshedArp.entrySet()) {
+                String ip = entry.getKey();
+                if (recordedIps.contains(ip)) continue;
+                try {
+                    long address = ipToLong(ip);
+                    if (address < range[0] || address > range[1]) continue;
+                    String mac = entry.getValue();
+                    String vendor = vendorFromMac(mac);
+                    JSONObject device = new JSONObject();
+                    String type = "جهاز شبكة — تم التعرف عليه من ARP فقط";
+                    device.put("ip", ip);
+                    device.put("hostname", reverseName(ip));
+                    device.put("name", friendlyDeviceName(type, ip));
+                    device.put("mac", mac);
+                    device.put("mac_status", "مستخرج من جدول الجيران بعد الفحص");
+                    device.put("vendor", vendor);
+                    device.put("type", type);
+                    device.put("confidence", 0.45);
+                    device.put("open_ports", new JSONArray());
+                    JSONArray evidence = new JSONArray();
+                    evidence.put("عنوان MAC موجود في جدول ARP/الجيران");
+                    if (!"غير معروف من MAC".equals(vendor)) evidence.put("مطابقة بادئة MAC (OUI): " + vendor);
+                    device.put("evidence", evidence);
+                    devices.put(device);
+                    recordedIps.add(ip);
+                } catch (Exception ignored) {}
             }
         }
         JSONObject result = new JSONObject();
