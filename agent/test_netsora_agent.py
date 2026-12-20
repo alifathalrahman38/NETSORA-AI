@@ -1,7 +1,7 @@
 import unittest
 import importlib.util
 import ipaddress
-from netsora_agent import VERSION, validate_network, validate_monitor_targets, classify, vendor_from_mac, validate_agent_host, validate_agent_origin, capabilities_payload
+from netsora_agent import VERSION, validate_network, validate_monitor_targets, classify, vendor_from_mac, validate_agent_host, validate_agent_origin, capabilities_payload, detect_local_networks, auto_detect_network
 
 class DiscoveryTests(unittest.TestCase):
     def test_agent_version_matches_android_release(self):
@@ -37,6 +37,25 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(caps["routeros_api_ssl"]["mode"], "read_only")
         self.assertEqual(caps["unifi_api"]["mode"], "read_only")
         self.assertEqual(caps["snmp"]["mode"], "read_only")
+
+    def test_local_network_detector_returns_valid_network_records(self):
+        for row in detect_local_networks():
+            self.assertIn("cidr", row)
+            self.assertIn("local_ip", row)
+            network = validate_network(row["cidr"])
+            self.assertIn(ipaddress.ip_address(row["local_ip"]), network)
+
+    def test_auto_detect_refuses_ambiguous_multiple_interfaces(self):
+        from unittest.mock import patch
+        rows = [
+            {"cidr": "10.1.0.0/24", "local_ip": "10.1.0.2", "interface": "eth0"},
+            {"cidr": "10.2.0.0/24", "local_ip": "10.2.0.2", "interface": "eth1"},
+        ]
+        with patch("netsora_agent.detect_local_networks", return_value=rows), \\
+             patch("netsora_agent.socket.socket") as sock:
+            sock.return_value.getsockname.return_value = ("192.168.1.2", 0)
+            with self.assertRaises(ValueError):
+                auto_detect_network()
 
     def test_school_size_subnet_is_allowed(self):
         network = validate_network("10.29.0.1/21")
