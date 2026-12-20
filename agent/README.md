@@ -8,6 +8,7 @@ This Python service is the trusted-LAN bridge used by the NETSORA AI dashboard. 
 - Discovers private IPv4 networks up to one `/21` (2,046 usable addresses) using ICMP, the local ARP cache, reverse DNS, and conservative TCP probes; loopback and link-local ranges are rejected.
 - Reports IP, hostname, MAC when available, open ports, tentative device type/vendor, confidence, and evidence. Fingerprint/attendance and NVR classifications are clues, not guaranteed identification.
 - Normalizes device MAC identities conservatively: accepts individual unicast addresses, skips multicast/group, all-zero, broadcast, and malformed values, and continues to later adapter aliases when an earlier MAC field is invalid.
+- RouterOS bridge-host enrichment applies the same unicast-MAC checks before creating or enriching an inventory record; invalid bridge entries are ignored rather than displayed as devices.
 - Provides bounded ICMP monitoring for 1–100 previously registered private IPv4 addresses through `POST /monitor`.
 - Provides read-only RouterOS API-SSL inventory through `POST /routeros/inventory`, targeting private IPv4 addresses on TCP/8729. The adapter allowlists print-only commands and supports RouterOS 6.49 and 7. It combines ARP and DHCP leases with RouterOS neighbor discovery (MNDP/LLDP) and bridge forwarding-table observations to enrich device identity and switch-port/VLAN hints where the router exposes them.
 - Provides read-only UniFi OS/UDM inventory through `POST /unifi/inventory`, using verified HTTPS.
