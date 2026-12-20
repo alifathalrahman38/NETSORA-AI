@@ -85,7 +85,6 @@ VENDOR_FINGERPRINTS = {
     "OpenWrt": ("openwrt",),
     "pfSense": ("pfsense",),
     "OPNsense": ("opnsense",),
-    "Linux": ("linux",),
     "Apple": ("apple", "macos"),
     "Intel": ("intel",),
     "AMD": ("amd",),
@@ -108,9 +107,11 @@ def classify_identity(identity: dict) -> dict:
     description = str(identity.get("sysDescr", "") or "").strip()
     object_id = str(identity.get("sysObjectID", "") or "").strip()
     name = str(identity.get("sysName", "") or "").strip()
-    text = " ".join((description, name)).lower()
+    text = description.lower()
     vendor = identify_vendor(description, name)
-    if any(x in text for x in ("network video recorder", "nvr", "camera", "ipc")) or vendor in CAMERA_VENDORS:
+    if "routeros" in text:
+        role = "راوتر أو سويتش أو نقطة وصول"
+    elif any(x in text for x in ("network video recorder", "nvr", "camera", "ipc")) or vendor in CAMERA_VENDORS:
         role = "كاميرا أو NVR محتمل"
     elif any(x in text for x in ("wireless access point", "wlan", "wifi", "wi-fi", "access point")):
         role = "نقطة وصول Wi-Fi محتملة"
