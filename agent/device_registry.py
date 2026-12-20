@@ -85,7 +85,7 @@ def _first_real(row: dict, *keys: str) -> str:
 def normalize_observation(row: dict, source: str) -> dict:
     """Convert one adapter row into the common inventory contract."""
     ip = _ip(_first(row, "ip", "host", "address", "ip_address", "management_ip"))
-    mac = _first_mac(row, "mac", "mac-address", "mac_address")
+    mac = _first_mac(row, "mac", "mac-address", "mac_address", "macAddress", "macaddr", "hwaddr", "hardware_address")
     vendor = _first_real(row, "vendor", "manufacturer")
     model = _first_real(row, "model", "board", "neighbor_board", "product")
     hostname = _first_real(row, "hostname", "host-name", "host_name", "identity",
