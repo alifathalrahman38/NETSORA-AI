@@ -132,10 +132,59 @@ section[id]{scroll-margin-top:90px}
  .panel{padding:14px}
 }
 
+
+/* NETSORA AI — final dashboard visual direction inspired by the approved concept */
+.hero,.module-grid{display:none!important}
+.top{border-bottom:1px solid #1d3857;background:rgba(4,14,30,.94)}
+.top .brand{gap:14px}.logo{background:linear-gradient(140deg,#078ed4,#3637a7);border-radius:14px;box-shadow:0 0 25px #087fd455}
+.top h1{font-size:25px;color:#f2f8ff}.top .muted{font-size:10px;letter-spacing:.5px;color:#9bb7d4}
+.status{border:0;background:transparent;color:#38e59b;font-size:12px}
+#home>.grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px 0 16px}
+#home>.grid .metric{min-height:120px;border-radius:17px;padding:17px 18px;position:relative}
+#home>.grid .metric:nth-child(1){border-color:#079e78;background:linear-gradient(145deg,#063b39,#071e2d);box-shadow:0 0 18px #00c68b22}
+#home>.grid .metric:nth-child(2){border-color:#087ed0;background:linear-gradient(145deg,#082e55,#071a31);box-shadow:0 0 18px #078ee522}
+#home>.grid .metric:nth-child(3){border-color:#6945d6;background:linear-gradient(145deg,#29165b,#101b38);box-shadow:0 0 18px #8557ff22}
+#home>.grid .metric:nth-child(4){border-color:#087f5a;background:linear-gradient(145deg,#064832,#071e2b);box-shadow:0 0 18px #00c68b22}
+#home>.grid .metric .label{font-size:12px;color:#d5e8fb}
+#home>.grid .metric strong{font-size:27px;margin:12px 0 4px}
+#home>.grid .metric small{font-size:10px;color:#9fc1db}
+.ops-grid{grid-template-columns:minmax(0,1.5fr) minmax(250px,.8fr);gap:13px}
+.ops-map,.ops-monitor,.ops-analytics{border:1px solid #1d4c76;background:linear-gradient(150deg,#071d3b,#071629);border-radius:18px}
+.ops-map{box-shadow:inset 0 0 30px #0876bd10}
+.ops-map>.head h3{font-size:17px}.ops-map>.head .tag{border-color:#087ed0;color:#7fdcff;background:#08264a}
+.map-toolbar .btn{border-color:#087ed0;background:#092c51;color:#dff5ff}
+.network-map{position:relative;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;min-height:205px;padding:16px;border-color:#164a7b;background:radial-gradient(ellipse at 50% 12%,#07569a55,transparent 56%),linear-gradient(145deg,#061a37,#06142b);overflow:hidden}
+.network-map:before{content:"";position:absolute;inset:0;pointer-events:none;background-image:radial-gradient(#1685ce55 .7px,transparent .7px);background-size:9px 9px;opacity:.13}
+.map-device{position:relative;z-index:1;min-height:65px;border-color:#1261a0;background:linear-gradient(145deg,#082d5b,#071d3c);border-radius:13px;padding:11px}
+.map-device:nth-child(3n+2){border-color:#159d7a;background:linear-gradient(145deg,#064b42,#062a32)}
+.map-device:nth-child(3n){border-color:#a32c9b;background:linear-gradient(145deg,#4b1455,#211747)}
+.map-device-main b{font-size:11px;color:#f2f8ff}.map-device-main small{color:#b1cbe5}
+.map-device-icon{background:#0876b4;color:#d8f6ff}.map-device-state.up{background:#00e39a;box-shadow:0 0 12px #00e39a}
+.map-inspector{background:#071629;border-color:#1d4c76}
+.ops-monitor .head h3,.ops-analytics .head h3{font-size:15px}
+.monitor-stats>div{background:#071b31;border-color:#17436a}.monitor-stats b{color:#6bd8ff}
+.monitor-item{border-bottom-color:#1b3855}
+.layout{grid-template-columns:1fr 1fr}
+.layout>.panel{border-color:#1d4c76;background:linear-gradient(145deg,#0a203a,#071629)}
+.nav{border-color:#193b60;background:rgba(4,14,29,.97);box-shadow:0 -8px 26px #0006}
+.nav .btn.active{background:linear-gradient(130deg,#087bb3,#3839a2);border-color:#3c9fd1;box-shadow:0 0 18px #087ed044}
+@media(max-width:760px){
+ .shell{padding:10px 10px 88px}.top{margin:-10px -10px 12px;padding:10px 12px}
+ .top h1{font-size:20px}.top .muted{font-size:9px}
+ #home>.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0 12px}
+ #home>.grid .metric{min-height:105px;padding:12px;border-radius:14px}
+ #home>.grid .metric strong{font-size:23px;margin:9px 0 3px}
+ .ops-grid{grid-template-columns:1fr;gap:10px}.ops-map{grid-row:auto}
+ .network-map{grid-template-columns:repeat(2,minmax(0,1fr));min-height:185px;padding:10px;gap:7px}
+ .map-device{min-height:60px;padding:8px}.map-device-main b{font-size:10px}.map-device-main small{font-size:9px}
+ .layout{grid-template-columns:1fr}
+ .nav .btn{font-size:9px}
+}
+
 </style>
 </head>
 <body><main class="shell">
-<header class="top"><div class="brand"><div class="logo">N</div><div><h1>NETSORA AI</h1><div class="muted">MULTI-VENDOR NETWORK OPERATIONS</div></div></div><div class="status" id="appState">● وضع الواجهة · محرك الاكتشاف غير متصل</div></header>
+<header class="top"><div class="brand"><div class="logo">N</div><div><h1>NETSORA AI</h1><div class="muted">SMART NETWORK INTELLIGENCE</div></div></div><div class="status" id="appState">● محرك الاكتشاف غير متصل</div></header>
 <section class="hero"><h2>مركز عمليات الشبكة الذكي</h2><p>اكتشاف ومراقبة الراوترات والجدران النارية والسيرفرات والسويتشات ونقاط الوصول والكاميرات والطابعات، مهما اختلفت الشركة المصنعة: UniFi UDM وDrayTek وMikroTik وCisco وFortinet وTP-Link وHuawei وAruba وغيرها.</p></section>
 <section class="module-grid" aria-label="الوحدات الرئيسية">
 <button class="module-card" onclick="showTab('inventory')"><span class="module-icon">▦</span><span class="module-copy"><b>إدارة الأصول</b><small>سجل موحد للأجهزة والمواقع</small></span><span class="module-arrow">‹</span></button>
@@ -145,7 +194,7 @@ section[id]{scroll-margin-top:90px}
 </section>
 <nav class="nav"><button class="btn active" data-tab="home"><span>الرئيسية</span></button><button class="btn" data-tab="inventory"><span>الأجهزة</span></button><button class="btn" data-tab="discovery"><span>الاكتشاف</span></button><button class="btn" data-tab="diagnostics"><span>التشخيص</span></button><button class="btn" data-tab="security"><span>الأمان</span></button></nav>
 <section id="home">
-<div class="grid"><div class="metric"><div class="label">إجمالي الأصول</div><strong id="assetCount">0</strong><small>أجهزة محفوظة محلياً</small></div><div class="metric"><div class="label">الشركات المدعومة بالتصميم</div><strong>متعدد</strong><small>لا يعتمد على MikroTik فقط</small></div><div class="metric"><div class="label">الأجهزة المكتشفة حياً</div><strong id="liveCount">—</strong><small>نتائج آخر فحص فعلي</small></div><div class="metric"><div class="label">حالة الاتصال</div><strong class="warn" id="connectionState">غير متصل</strong><small>لا توجد قراءة حية بعد</small></div></div>
+<div class="grid"><div class="metric"><div class="label">إجمالي الأجهزة</div><strong id="assetCount">0</strong><small>الأجهزة المسجلة والمكتشفة</small></div><div class="metric"><div class="label">الأجهزة المكتشفة</div><strong id="liveCount">—</strong><small>نتائج آخر فحص فعلي</small></div><div class="metric"><div class="label">الأجهزة المستجيبة</div><strong id="monOnline">0</strong><small>حالة Ping المسجلة</small></div><div class="metric"><div class="label">حالة المحرك</div><strong class="warn" id="connectionState">غير متصل</strong><small>حالة اتصال NETSORA Agent</small></div></div>
 <section class="ops-grid" aria-label="مراقبة الشبكة والتحليلات">
 <div class="panel ops-map"><div class="head"><h3>خريطة الشبكة والأجهزة</h3><span class="tag" id="mapDeviceCount">0 جهاز مرصود</span></div>
 <div class="map-toolbar"><span class="hint">عرض مبني على الأجهزة المكتشفة أو المسجلة فعلياً</span><button class="btn" onclick="showTab('discovery')">＋ اكتشاف</button></div>
