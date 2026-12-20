@@ -253,7 +253,7 @@ section[id]{scroll-margin-top:90px}
 </style>
 </head>
 <body><main class="shell">
-<header class="top"><div class="brand"><div class="logo">N</div><div><h1>NETSORA AI</h1><div class="muted">SMART NETWORK INTELLIGENCE · v0.5.4</div></div></div><div class="status" id="appState">● محرك الاكتشاف غير متصل</div></header>
+<header class="top"><div class="brand"><div class="logo">N</div><div><h1>NETSORA AI</h1><div class="muted">SMART NETWORK INTELLIGENCE · v0.5.5</div></div></div><div class="status" id="appState">● محرك الاكتشاف غير متصل</div></header>
 <section class="hero"><h2>مركز عمليات الشبكة الذكي</h2><p>اكتشاف ومراقبة الراوترات والجدران النارية والسيرفرات والسويتشات ونقاط الوصول والكاميرات والطابعات، مهما اختلفت الشركة المصنعة: UniFi UDM وDrayTek وMikroTik وCisco وFortinet وTP-Link وHuawei وAruba وغيرها.</p></section>
 <section class="module-grid" aria-label="الوحدات الرئيسية">
 <button class="module-card" onclick="showTab('inventory')"><span class="module-icon">▦</span><span class="module-copy"><b>إدارة الأصول</b><small>سجل موحد للأجهزة والمواقع</small></span><span class="module-arrow">‹</span></button>
@@ -414,7 +414,7 @@ function mergeAssets(records){
   const mac=macKey(record),ip=ipKey(record);if(!mac&&!ip)return;
   const index=rows.findIndex(x=>(mac&&macKey(x)===mac)||(ip&&ipKey(x)===ip));
   const old=index>=0?rows[index]:{},clean=Object.fromEntries(Object.entries(record).filter(([,v])=>v!==undefined&&v!==null&&v!==''));
-  const sources=[...new Set([...(old.sources||[]),old.source,old.protocol,...(record.sources||[]),record.source,record.protocol].filter(Boolean))];
+  const sources=[...new Set([...(Array.isArray(old.sources)?old.sources:[]),old.source,old.protocol,...(Array.isArray(record.sources)?record.sources:[]),record.source,record.protocol].filter(Boolean))];
   const evidence=[...new Set([...(Array.isArray(old.evidence)?old.evidence:[]),...(Array.isArray(record.evidence)?record.evidence:[])])];
   const ports=[...new Set([...(old.openPorts||old.open_ports||[]),...(record.openPorts||record.open_ports||[])].map(Number).filter(Number.isFinite))].sort((a,b)=>a-b);
   const merged={...old,...clean,sources,source:sources.join(' + '),evidence,openPorts:ports,firstSeen:old.firstSeen||record.firstSeen||now,lastSeen:now};
@@ -483,7 +483,7 @@ function renderAssets(){
   const left=document.createElement('div');left.style.flex='1';left.style.minWidth='0';
   const title=document.createElement('b');title.textContent=(r.name||'جهاز شبكة')+' · '+(r.host||r.mac||'عنوان غير متاح');
   const meta=document.createElement('div');meta.className='device-meta';
-  meta.textContent=[r.type,r.vendor,r.site,r.protocol,r.model?'الموديل: '+r.model:'',r.serial?'Serial: '+r.serial:'',r.status?'الحالة: '+r.status:'',r.pingStatus||'',r.pingLatencyMs!==undefined&&r.pingLatencyMs!==null?'Ping: '+r.pingLatencyMs+' ms':'',r.pingCheckedAt?'آخر فحص Ping: '+new Date(r.pingCheckedAt).toLocaleString('ar-SA'):'',r.source?'المصادر: '+r.source:'',r.conflicts&&r.conflicts.length?'تعارض يحتاج مراجعة: '+r.conflicts.map(x=>x.field).join('، '):'',r.registryId?'معرّف السجل: '+r.registryId:'',r.lastSeen?'آخر رصد: '+new Date(r.lastSeen).toLocaleString('ar-SA'):''].filter(Boolean).join(' | ');
+  meta.textContent=[r.type,r.vendor,r.site,r.protocol,r.model?'الموديل: '+r.model:'',r.serial?'Serial: '+r.serial:'',r.status?'الحالة: '+r.status:'',r.pingStatus||'',r.pingLatencyMs!==undefined&&r.pingLatencyMs!==null?'Ping: '+r.pingLatencyMs+' ms':'',r.pingCheckedAt?'آخر فحص Ping: '+new Date(r.pingCheckedAt).toLocaleString('ar-SA'):'',r.source?'المصادر: '+r.source:'',r.conflicts&&r.conflicts.length?'تعارض يحتاج مراجعة: '+r.conflicts.map(x=>x.field).join('، '):'',r.registryId?'معرّف السجل: '+r.registryId:'',r.firstSeen?'أول رصد: '+new Date(r.firstSeen).toLocaleString('ar-SA'):'',r.lastSeen?'آخر رصد: '+new Date(r.lastSeen).toLocaleString('ar-SA'):''].filter(Boolean).join(' | ');
   const details=document.createElement('div');details.className='device-meta';details.hidden=true;details.style.marginTop='8px';details.style.whiteSpace='pre-wrap';
   const detailLines=[
    ['IP',r.host],['MAC',r.mac],['الشركة المصنعة',r.vendor],['الموديل',r.model],['الرقم التسلسلي',r.serial],
@@ -534,7 +534,7 @@ document.getElementById('checkAgent').addEventListener('click',async()=>{
  try{
   const r=await agentRequest('/health'),c=await agentRequest('/capabilities');
   setAgentConnection(r.status==='ready',r.version||'');
-  log.textContent='Agent متصل: '+(r.name||'NETSORA Local Agent')+' · الإصدار '+(r.version||'غير محدد')+' | RouterOS API-SSL: '+(c.routeros_api_ssl&&c.routeros_api_ssl.available?'متاح':'غير متاح')+' | UniFi API: '+(c.unifi_api&&c.unifi_api.available?'متاح':'غير متاح')+' | SNMPv3: '+(c.snmp&&c.snmp.available?'متاح':'غير متاح')+' | الوصول الخارجي: '+(c.remote_access&&c.remote_access.enabled?'متاح':'غير مفعّل — محمي');
+  log.textContent='Agent متصل: '+(r.name||'NETSORA Local Agent')+' · الإصدار '+(r.version||'غير محدد')+' · زمن التشغيل '+(r.uptime_seconds??0)+' ثانية | RouterOS API-SSL: '+(c.routeros_api_ssl&&c.routeros_api_ssl.available?'متاح':'غير متاح')+' | UniFi API: '+(c.unifi_api&&c.unifi_api.available?'متاح':'غير متاح')+' | SNMPv3: '+(c.snmp&&c.snmp.available?'متاح':'غير متاح')+' | الوصول الخارجي: '+(c.remote_access&&c.remote_access.enabled?'متاح':'غير مفعّل — محمي');
  }catch(e){setAgentConnection(false);log.textContent='Agent غير متصل بهذا الجهاز. شغّل NETSORA Local Agent ثم أعد الفحص. لم يتم إجراء أي فحص للشبكة.'}
  finally{btn.disabled=false}
 });
@@ -618,10 +618,14 @@ document.getElementById('runCheck').addEventListener('click',async()=>{
   ['UniFi Network API',ready&&caps.unifi_api&&caps.unifi_api.available?'مدعوم':'غير متاح'],
   ['SNMPv3 authPriv',ready&&caps.snmp&&caps.snmp.available?'مدعوم — مكتبة اختيارية وإعداد الجهاز مطلوب':'غير متاح'],
   ['الوصول الخارجي المشفر',caps&&caps.remote_access&&caps.remote_access.enabled?'مفعّل':'غير مفعّل'],
+  ['حد فحص الشبكة',caps&&caps.limits?'حتى /'+caps.limits.max_discovery_prefix+' · '+caps.limits.max_discovery_hosts+' عنوان':'غير متاح'],
+  ['حد تحديث Ping',caps&&caps.limits?'حتى '+caps.limits.max_monitor_targets+' جهازاً في الطلب':'غير متاح'],
+  ['عنوان استماع Agent',caps&&caps.security?caps.security.bind_address:'غير متاح'],
+  ['زمن تشغيل Agent',ready?Math.floor((agent.uptime_seconds||0)/60)+' دقيقة':'غير متصل'],
   ['تنفيذ تغييرات على الأجهزة','قراءة فقط — لا تغييرات تلقائية']
  ];
  rows.forEach(([a,b])=>{const d=document.createElement('div');d.className='device';const s=document.createElement('span');s.textContent=a;const v=document.createElement('b');v.textContent=b;v.className=['جاهزة','جاهز','متصل','مدعوم'].some(x=>b.startsWith(x))?'ok':'warn';d.append(s,v);box.append(d)});
- log.textContent=ready?'اكتمل فحص المكونات المحلية. حالة الموصلات تعكس قدرات Agent، ولا تعني أن الراوتر أو أجهزة الشبكة متصلة حالياً.':'اكتمل فحص الواجهة، لكن Agent غير متصل. شغّل NETSORA Local Agent لفحص موصلات الشبكة؛ لم يتم اختبار الأجهزة أو بيانات اعتمادها.';
+ log.textContent=ready?'اكتمل فحص المكونات المحلية. حدود الاكتشاف /21 والمراقبة 100 جهاز في الطلب. حالة الموصلات تعكس قدرات Agent، ولا تعني أن الراوتر أو أجهزة الشبكة متصلة حالياً.':'اكتمل فحص الواجهة، لكن Agent غير متصل. شغّل NETSORA Local Agent لفحص موصلات الشبكة؛ لم يتم اختبار الأجهزة أو بيانات اعتمادها.';
  btn.disabled=false;
 });
 document.getElementById('exportBtn').addEventListener('click',()=>{const blob=new Blob([JSON.stringify({app:'NETSORA AI',schema:2,assets:getAssets()},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='netsora-assets.json';a.click();URL.revokeObjectURL(url)});
