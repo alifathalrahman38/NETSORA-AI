@@ -181,6 +181,45 @@ section[id]{scroll-margin-top:90px}
  .nav .btn{font-size:9px}
 }
 
+
+/* Desktop UDM shell alignment and compact navigation polish */
+@media (min-width:761px) {
+  .shell { padding:0 260px 36px 28px !important; }
+  .top { margin:0 -260px 24px -28px !important; padding:0 260px 0 28px !important; }
+  .nav { right:0 !important; left:auto !important; width:232px !important; }
+  .nav:before {
+    content:"NETSORA  /  WORKSPACE";
+    display:block;
+    padding:8px 14px 15px;
+    margin:0 2px 8px;
+    border-bottom:1px solid #273746;
+    color:#71869a;
+    font-size:10px;
+    font-weight:800;
+    letter-spacing:1.4px;
+    text-align:right;
+  }
+  .nav:after {
+    content:"NETWORK INTELLIGENCE  •  0.5.3";
+    display:block;
+    margin:auto 7px 0;
+    padding:16px 8px 5px;
+    border-top:1px solid #273746;
+    color:#71869a;
+    font-size:9px;
+    letter-spacing:.6px;
+    text-align:center;
+  }
+  .nav .btn { min-height:47px; }
+  .nav .btn.active { transform:translateX(-2px); }
+  .top { position:sticky; top:0; z-index:45; }
+  #home>.grid .metric { transition:transform .18s,border-color .18s; }
+  #home>.grid .metric:hover { transform:translateY(-2px); border-color:#3b789d; }
+}
+@media (max-width:760px) {
+  .nav:before,.nav:after { display:none; }
+}
+
 </style>
 </head>
 <body><main class="shell">
