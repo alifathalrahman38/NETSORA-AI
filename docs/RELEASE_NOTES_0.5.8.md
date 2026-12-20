@@ -18,6 +18,11 @@
 - PWA manifest: 0.5.8.
 - Service worker cache key: netsora-shell-v8.
 
+## Release-readiness hardening
+- Added 50 automated release-readiness contracts covering version alignment, Android configuration, Agent network boundaries, read-only controller adapters, inventory identity handling, dashboard safeguards and CI wiring.
+- The 50-contract gate runs in the release-metadata job before Android and Windows packaging.
+- The check is static and complements, but does not replace, runtime tests and authorized physical-network validation.
+
 ## Verification and limitations
 - CI checks dashboard JavaScript syntax, service worker syntax, dashboard control/safety contracts, release metadata and Agent tests.
 - Monitoring uses ICMP/Ping; a device that does not respond may still be online when ICMP is blocked.
