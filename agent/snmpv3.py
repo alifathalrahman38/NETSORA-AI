@@ -61,6 +61,36 @@ def classify_snmp_identity(identity: dict) -> dict:
     return {"vendor": vendor, "model": model, "device_type": role,
             "confidence": confidence, "evidence": evidence}
 
+def parse_interface_varbinds(varbinds) -> list[dict]:
+    """Group standard IF-MIB ifTable columns into readable interface records."""
+    root = "1.3.6.1.2.1.2.2.1."
+    columns = {
+        "1": "index", "2": "name", "3": "type", "4": "mtu",
+        "5": "speed", "6": "mac", "7": "admin_status",
+        "8": "oper_status", "9": "last_change", "10": "in_octets",
+        "16": "out_octets",
+    }
+    rows = {}
+    for oid, value in varbinds:
+        text_oid = str(oid)
+        if not text_oid.startswith(root):
+            continue
+        suffix = text_oid[len(root):].split(".")
+        if len(suffix) != 2 or suffix[0] not in columns or not suffix[1].isdigit():
+            continue
+        field, index = columns[suffix[0]], int(suffix[1])
+        row = rows.setdefault(index, {"index": index})
+        rendered = value.prettyPrint() if hasattr(value, "prettyPrint") else str(value)
+        row[field] = str(rendered)
+    result = []
+    for index in sorted(rows):
+        row = rows[index]
+        if row.get("index") is not None:
+            row["status"] = row.get("oper_status", "")
+            result.append(row)
+    return result
+
+
 class SNMPv3Client:
     """Read-only SNMPv3 authPriv inventory using PySNMP 7."""
 
@@ -111,19 +141,18 @@ class SNMPv3Client:
                 if error or status:
                     raise SNMPv3Error("SNMPv3 GET failed; verify credentials and device access.")
                 identity[key] = str(varbinds[0][1]) if varbinds else ""
-            interfaces = []
+            interface_values = []
             async for error, status, index, varbinds in walk_cmd(
                     engine, user, target, context,
                     ObjectType(ObjectIdentity("1.3.6.1.2.1.2.2.1")),
                     lexicographicMode=False):
                 if error or status:
                     raise SNMPv3Error("SNMPv3 interface walk failed.")
-                for oid, value in varbinds:
-                    interfaces.append({"oid": str(oid), "value": str(value)})
-                    if len(interfaces) >= 1000:
-                        break
-                if len(interfaces) >= 1000:
+                interface_values.extend(varbinds)
+                # Bound the walk to 16 columns x 1000 interfaces.
+                if len(interface_values) >= 16000:
                     break
+            interfaces = parse_interface_varbinds(interface_values)
             engine.close_dispatcher()
             return identity, interfaces
 
