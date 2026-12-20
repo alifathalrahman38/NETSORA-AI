@@ -14,6 +14,10 @@
 - Limits each source cache to 5,000 rows before sending a merge request.
 - Continues the live inventory merge if browser storage is full or unavailable.
 - CSV export neutralizes spreadsheet formula prefixes to reduce CSV formula injection risk.
+- JSON restore accepts only an allowlist of device fields, rejects a mismatched app identity and refuses newer unsupported schema versions.
+- JSON export includes app version and backup creation timestamp.
+- Inventory filters now include attendance/biometric devices, printers and records with identity/data conflicts.
+- Network operations summary includes attendance and printer categories.
 
 ## Release alignment
 - Dashboard, Agent and Android native bridge: 0.5.7.
@@ -22,7 +26,8 @@
 - Service worker cache key: netsora-shell-v7.
 
 ## Verification and limitations
-- CI checks dashboard JavaScript syntax, service worker syntax, release metadata and Agent tests.
+- CI checks dashboard JavaScript syntax, service worker syntax, dashboard control/safety contracts, release metadata and Agent tests.
+- Agent registry rejects documentation, benchmarking and shared CGNAT IPv4 ranges from device identities.
 - Android APK is a debug build for installation/testing, not a signed Google Play release.
 - A signed Google Play AAB still requires protected signing secrets.
 - Remote access remains disabled.
