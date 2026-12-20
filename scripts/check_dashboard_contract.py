@@ -1,0 +1,36 @@
+#!/usr/bin/env python3
+"""Static contract checks for high-risk dashboard interactions."""
+from pathlib import Path
+import re
+
+ROOT = Path(__file__).resolve().parents[1]
+html = (ROOT / "index.html").read_text(encoding="utf-8")
+agent = (ROOT / "agent/netsora_agent.py").read_text(encoding="utf-8")
+
+required_ids = [
+    "assetSearch", "assetStatusFilter", "assetTypeFilter", "assetSortFilter",
+    "assetResetFilters", "assetList", "inventorySummary", "mapInspector",
+    "exportBtn", "exportCsvBtn", "importAssetsBtn", "importAssetsFile",
+    "refreshStatuses", "startDiscovery", "connectRouter", "connectUnifi",
+    "scanSnmp", "runCheck",
+]
+missing = [name for name in required_ids if not re.search(
+    rf'id=["\\']{re.escape(name)}["\\']', html)]
+if missing:
+    raise SystemExit("Missing dashboard controls: " + ", ".join(missing))
+
+checks = {
+    "JSON import file-size limit": "file.size>10*1024*1024" in html,
+    "JSON import record limit": "rows.length>20000" in html,
+    "JSON import confirmation": "سيتم دمجها مع السجل الحالي دون حذف" in html,
+    "CSV formula neutralization": bool(re.search(r"if\\(/\\^\\[.*?=\\+@", html)),
+    "device identity conflict warning": "identityWarning" in html,
+    "source cache failure handled": "source cache could not be persisted" in html,
+    "PWA service worker registration": "navigator.serviceWorker.register('./sw.js')" in html,
+    "agent loopback-only bind": "127.0.0.1" in agent,
+    "agent remote access disabled": '"remote_access": {"enabled": False' in agent,
+}
+failed = [label for label, passed in checks.items() if not passed]
+if failed:
+    raise SystemExit("Dashboard contract failed: " + ", ".join(failed))
+print(f"Dashboard contract passed: {len(required_ids)} controls and {len(checks)} safety/feature checks.")
