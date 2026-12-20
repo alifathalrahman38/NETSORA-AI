@@ -99,6 +99,8 @@ jobs:
           python-version: '3.11'
       - name: Verify Agent, Android, dashboard and test versions
         run: python scripts/check_release_metadata.py
+      - name: Run 50 release-readiness contracts
+        run: python scripts/check_release_readiness.py
 
   windows-agent:
     needs: [agent-tests, dashboard-check, release-metadata]
