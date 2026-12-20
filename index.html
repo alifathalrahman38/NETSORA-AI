@@ -649,15 +649,18 @@ document.getElementById('runCheck').addEventListener('click',async()=>{
  log.textContent=ready?'اكتمل فحص المكونات المحلية. حدود الاكتشاف /21 والمراقبة 100 جهاز في الطلب. حالة الموصلات تعكس قدرات Agent، ولا تعني أن الراوتر أو أجهزة الشبكة متصلة حالياً.':'اكتمل فحص الواجهة، لكن Agent غير متصل. شغّل NETSORA Local Agent لفحص موصلات الشبكة؛ لم يتم اختبار الأجهزة أو بيانات اعتمادها.';
  btn.disabled=false;
 });
-document.getElementById('exportBtn').addEventListener('click',()=>{const blob=new Blob([JSON.stringify({app:'NETSORA AI',schema:2,assets:getAssets()},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='netsora-assets.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)});
+document.getElementById('exportBtn').addEventListener('click',()=>{const blob=new Blob([JSON.stringify({app:'NETSORA AI',schema:2,version:'0.5.7',createdAt:new Date().toISOString(),assets:getAssets()},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='netsora-assets.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)});
 document.getElementById('importAssetsBtn').addEventListener('click',()=>document.getElementById('importAssetsFile').click());
  document.getElementById('importAssetsFile').addEventListener('change',async event=>{
   const file=event.target.files&&event.target.files[0];event.target.value='';if(!file)return;
   if(file.size>10*1024*1024){alert('حجم النسخة أكبر من 10 ميجابايت.');return}
   try{const parsed=JSON.parse(await file.text()),rows=Array.isArray(parsed)?parsed:parsed&&Array.isArray(parsed.assets)?parsed.assets:null;
    if(!rows)throw new Error('صيغة الملف غير مدعومة؛ اختر نسخة NETSORA بصيغة JSON.');
+   if(parsed&&parsed.app&&parsed.app!=='NETSORA AI')throw new Error('الملف لا يحمل هوية نسخة NETSORA AI.');
+   if(parsed&&Number(parsed.schema)>2)throw new Error('إصدار مخطط النسخة أحدث من الإصدار المدعوم.');
    if(rows.length>20000)throw new Error('النسخة تحتوي على أكثر من 20,000 سجل؛ قسّمها قبل الاستيراد.');
-   const valid=rows.filter(x=>x&&typeof x==='object'&&!Array.isArray(x)&&String(x.host||x.ip||x.mac||'').trim());
+   const allowed=new Set(['name','host','ip','mac','vendor','type','protocol','site','model','serial','status','confidence','evidence','source','sources','registryId','platform','version','interface','bridge','bridgePort','vlan','bridgePvid','portSpeed','speed','portStatus','interfaceStatus','openPorts','open_ports','history','statusHistory','firstSeen','lastSeen','pingStatus','pingLatencyMs','pingCheckedAt','kind','identityWarning']);
+   const valid=rows.filter(x=>x&&typeof x==='object'&&!Array.isArray(x)&&String(x.host||x.ip||x.mac||'').trim()).map(x=>Object.fromEntries(Object.entries(x).filter(([key])=>allowed.has(key))));
    if(!valid.length){alert('لم يتم العثور على سجلات أجهزة صالحة في الملف.');return}
    if(!confirm('تم العثور على '+valid.length+' جهاز صالح. سيتم دمجها مع السجل الحالي دون حذف الأجهزة الموجودة. هل تريد المتابعة؟'))return;
    mergeAssets(valid);alert('تم استيراد ودمج '+valid.length+' سجل جهاز.');
