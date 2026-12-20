@@ -206,12 +206,12 @@ section[id]{scroll-margin-top:90px}
 <script>
 const KEY='netsora_assets_v2',AGENT='http://127.0.0.1:8765',SOURCE_KEY='netsora_inventory_sources_v1';let lastDiscovered=[];
 function readInventorySources(){try{return JSON.parse(localStorage.getItem(SOURCE_KEY)||'{}')}catch{return {}}}
-async function syncUnifiedInventory(source,rows){const sources=readInventorySources();sources[source]=rows.map(x=>({...x,ip:x.ip||x.host||x.address||'',mac:x.mac||x['mac-address']||''}));localStorage.setItem(SOURCE_KEY,JSON.stringify(sources));const merged=await agentRequest('/inventory/merge',{method:'POST',timeoutMs:20000,body:JSON.stringify({sources})});const assets=(merged.devices||[]).map(d=>({name:d.hostname||d.model||d.role||'جهاز مكتشف',host:d.ip||'',mac:d.mac||'',vendor:d.vendor||'غير معروف',type:d.role||'غير محدد',protocol:(d.sources||[]).join(' + '),site:'غير محدد',model:d.model||'',status:d.status||'تم رصده',confidence:d.confidence||0,evidence:d.evidence||[],source:(d.sources||[]).join(' + '),sources:d.sources||[],conflicts:d.conflicts||[],registryId:d.id,platform:d.platform||'',version:d.version||'',interface:d.interface||'',bridge:d.bridge||'',bridgePort:d.bridge_port||'',vlan:d.vlan_id??d.vlan??'',kind:'سجل موحد'})).filter(x=>x.host||x.mac);mergeAssets(assets);return merged;}
+async function syncUnifiedInventory(source,rows){const sources=readInventorySources();sources[source]=rows.map(x=>({...x,ip:x.ip||x.host||x.address||'',mac:x.mac||x['mac-address']||''}));localStorage.setItem(SOURCE_KEY,JSON.stringify(sources));const merged=await agentRequest('/inventory/merge',{method:'POST',timeoutMs:20000,body:JSON.stringify({sources})});const assets=(merged.devices||[]).map(d=>({name:d.hostname||d.model||d.role||'جهاز مكتشف',host:d.ip||'',mac:d.mac||'',vendor:d.vendor||'غير معروف',type:d.role||'غير محدد',protocol:(d.sources||[]).join(' + '),site:'غير محدد',model:d.model||'',serial:d.serial||'',status:d.status||'تم رصده',confidence:d.confidence||0,evidence:d.evidence||[],source:(d.sources||[]).join(' + '),sources:d.sources||[],conflicts:d.conflicts||[],registryId:d.id,platform:d.platform||'',version:d.version||'',interface:d.interface||'',bridge:d.bridge||'',bridgePort:d.bridge_port||'',vlan:d.vlan_id??d.vlan??'',kind:'سجل موحد'})).filter(x=>x.host||x.mac);mergeAssets(assets);return merged;}
 function showMapDevice(a,selected){
  document.querySelectorAll('.map-device.selected').forEach(x=>x.classList.remove('selected'));if(selected)selected.classList.add('selected');
  const box=document.getElementById('mapInspector');if(!box)return;box.innerHTML='';
  const heading=document.createElement('h4');heading.textContent='تفاصيل الجهاز · '+(a.name||a.type||'جهاز شبكة');box.append(heading);
- const fields=[['IP',a.host],['MAC',a.mac],['الشركة المصنعة',a.vendor],['الموديل',a.model],['نوع الجهاز',a.type],['النظام / المنصة',a.platform],['الإصدار',a.version],['الواجهة',a.interface],['Bridge',a.bridge],['منفذ السويتش',a.bridgePort],['VLAN',a.vlan],['PVID',a.bridgePvid],['حالة Ping',a.pingStatus],['زمن الاستجابة',a.pingLatencyMs!==undefined?a.pingLatencyMs+' ms':''],['مصدر الاكتشاف',a.source||(a.sources||[]).join('، ')],['أدلة التصنيف',(a.evidence||[]).join('، ')],['درجة الثقة',a.confidence!==undefined?a.confidence:'']].filter(x=>x[1]!==undefined&&x[1]!==null&&String(x[1])!=='');
+ const fields=[['IP',a.host],['MAC',a.mac],['الشركة المصنعة',a.vendor],['الموديل',a.model],['الرقم التسلسلي',a.serial],['نوع الجهاز',a.type],['النظام / المنصة',a.platform],['الإصدار',a.version],['الواجهة',a.interface],['Bridge',a.bridge],['منفذ السويتش',a.bridgePort],['VLAN',a.vlan],['PVID',a.bridgePvid],['حالة Ping',a.pingStatus],['زمن الاستجابة',a.pingLatencyMs!==undefined?a.pingLatencyMs+' ms':''],['مصدر الاكتشاف',a.source||(a.sources||[]).join('، ')],['أدلة التصنيف',(a.evidence||[]).join('، ')],['درجة الثقة',a.confidence!==undefined?a.confidence:'']].filter(x=>x[1]!==undefined&&x[1]!==null&&String(x[1])!=='');
  const grid=document.createElement('div');grid.className='inspector-grid';fields.forEach(([label,value])=>{const cell=document.createElement('div');cell.className='inspector-field';const small=document.createElement('small');small.textContent=label;const val=document.createElement('b');val.textContent=String(value);cell.append(small,val);grid.append(cell)});if(!fields.length){const empty=document.createElement('div');empty.className='inspector-empty';empty.textContent='لا توجد بيانات إضافية لهذا الجهاز حتى الآن.';grid.append(empty)}box.append(grid);
 }
 function renderHomeInsights(){
@@ -256,7 +256,7 @@ function canonicalAdapterAssets(payload,vendor,controllerHost){
   vendor:d.vendor||vendor,type:d.role||d.device_type||'جهاز شبكة',
   protocol:(d.sources||[vendor]).join(' + '),site:'غير محدد',
   source:(d.sources||[vendor]).join(' + '),sources:d.sources||[vendor],
-  model:d.model||'',platform:d.platform||'',version:d.version||'',
+  model:d.model||'',serial:d.serial||d.serial_number||'',platform:d.platform||'',version:d.version||'',
   interface:d.interface||'',bridge:d.bridge||'',bridgePort:d.bridge_port||'',
   vlan:d.vlan_id||'',status:d.status||'تمت القراءة',
   confidence:d.confidence||0,evidence:d.evidence||[],
@@ -299,17 +299,17 @@ function renderAssets(){
  const all=getAssets(),box=document.getElementById('assetList'),q=(document.getElementById('assetSearch')?.value||'').trim().toLowerCase();
  document.getElementById('assetCount').textContent=all.length;box.innerHTML='';
  if(!all.length){box.innerHTML='<p class="hint">لا توجد أصول مسجلة بعد.</p>';return}
- const a=all.map((r,i)=>({r,i})).filter(({r})=>!q||[r.name,r.host,r.mac,r.vendor,r.type,r.model,r.site,r.status].some(v=>String(v||'').toLowerCase().includes(q)));
+ const a=all.map((r,i)=>({r,i})).filter(({r})=>!q||[r.name,r.host,r.mac,r.vendor,r.type,r.model,r.serial,r.site,r.status].some(v=>String(v||'').toLowerCase().includes(q)));
  if(!a.length){box.innerHTML='<p class="hint">لا توجد أجهزة تطابق عبارة البحث.</p>';return}
  a.forEach(({r,i})=>{
   const el=document.createElement('div');el.className='device';
   const left=document.createElement('div');left.style.flex='1';left.style.minWidth='0';
   const title=document.createElement('b');title.textContent=(r.name||'جهاز شبكة')+' · '+(r.host||r.mac||'عنوان غير متاح');
   const meta=document.createElement('div');meta.className='device-meta';
-  meta.textContent=[r.type,r.vendor,r.site,r.protocol,r.model?'الموديل: '+r.model:'',r.status?'الحالة: '+r.status:'',r.pingStatus||'',r.pingLatencyMs!==undefined&&r.pingLatencyMs!==null?'Ping: '+r.pingLatencyMs+' ms':'',r.pingCheckedAt?'آخر فحص Ping: '+new Date(r.pingCheckedAt).toLocaleString('ar-SA'):'',r.source?'المصادر: '+r.source:'',r.conflicts&&r.conflicts.length?'تعارض يحتاج مراجعة: '+r.conflicts.map(x=>x.field).join('، '):'',r.registryId?'معرّف السجل: '+r.registryId:'',r.lastSeen?'آخر رصد: '+new Date(r.lastSeen).toLocaleString('ar-SA'):''].filter(Boolean).join(' | ');
+  meta.textContent=[r.type,r.vendor,r.site,r.protocol,r.model?'الموديل: '+r.model:'',r.serial?'Serial: '+r.serial:'',r.status?'الحالة: '+r.status:'',r.pingStatus||'',r.pingLatencyMs!==undefined&&r.pingLatencyMs!==null?'Ping: '+r.pingLatencyMs+' ms':'',r.pingCheckedAt?'آخر فحص Ping: '+new Date(r.pingCheckedAt).toLocaleString('ar-SA'):'',r.source?'المصادر: '+r.source:'',r.conflicts&&r.conflicts.length?'تعارض يحتاج مراجعة: '+r.conflicts.map(x=>x.field).join('، '):'',r.registryId?'معرّف السجل: '+r.registryId:'',r.lastSeen?'آخر رصد: '+new Date(r.lastSeen).toLocaleString('ar-SA'):''].filter(Boolean).join(' | ');
   const details=document.createElement('div');details.className='device-meta';details.hidden=true;details.style.marginTop='8px';details.style.whiteSpace='pre-wrap';
   const detailLines=[
-   ['IP',r.host],['MAC',r.mac],['الشركة المصنعة',r.vendor],['الموديل',r.model],
+   ['IP',r.host],['MAC',r.mac],['الشركة المصنعة',r.vendor],['الموديل',r.model],['الرقم التسلسلي',r.serial],
    ['نوع الجهاز',r.type],['النظام/المنصة',r.platform],['الإصدار',r.version],
    ['الواجهة',r.interface],['Bridge',r.bridge],['منفذ السويتش',r.bridgePort],
    ['VLAN',r.vlan],['PVID',r.bridgePvid],['درجة الثقة',r.confidence!==undefined?r.confidence:''],
