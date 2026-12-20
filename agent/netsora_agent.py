@@ -10,7 +10,7 @@ from unifi import UniFiClient, validate_controller_host
 from snmpv3 import SNMPv3Client, validate_snmp_target
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.5.7"
+VERSION = "0.5.8"
 AGENT_STARTED_AT = time.monotonic()
 ALLOWED_ORIGINS = {"https://alifathalrahman38.github.io", "http://localhost:8000", "http://127.0.0.1:8000"}
 ALLOWED_HOSTS = {"127.0.0.1:8765", "localhost:8765", "127.0.0.1", "localhost"}
