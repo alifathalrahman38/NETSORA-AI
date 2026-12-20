@@ -4,8 +4,8 @@
 
 ## Current release
 
-- Dashboard / Agent: **0.5.6**
-- Android: **0.5.6** (versionCode 13)
+- Dashboard / Agent: **0.5.7**
+- Android: **0.5.7** (versionCode 14)
 - Local Agent listen address: 127.0.0.1:8765
 - Remote access: **disabled**
 - Vendor adapters: **read-only**
@@ -52,6 +52,13 @@ Optional SNMPv3 support:
 Health and capability endpoints:
 - http://127.0.0.1:8765/health
 - http://127.0.0.1:8765/capabilities
+
+## Inventory backup and restore
+
+- Export the local inventory as JSON or CSV from the dashboard.
+- Restore a JSON backup from the dashboard; restore validates the file and merges records without deleting existing entries.
+- CSV exports neutralize common spreadsheet formula prefixes.
+- Browser inventory and credentials are not synchronized to GitHub.
 
 ## Safety boundaries
 
