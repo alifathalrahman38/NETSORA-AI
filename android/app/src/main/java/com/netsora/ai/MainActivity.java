@@ -85,7 +85,7 @@ public class MainActivity extends Activity {
     }
 
     private class NativeBridge {
-        @JavascriptInterface public String version() { return "0.5.6-android-native"; }
+        @JavascriptInterface public String version() { return "0.5.7-android-native"; }
 
         @JavascriptInterface public String localNetworkCidr() {
             // Prefer Android's actual active Wi-Fi network over interface-name guesses.
