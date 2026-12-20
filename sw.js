@@ -24,7 +24,7 @@ self.addEventListener("fetch", event => {
       const response = await fetch(request);
       if (response.ok) {
         const copy = response.clone();
-        event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.put(request, copy)));
+        await caches.open(CACHE_NAME).then(cache => cache.put(request, copy));
       }
       return response;
     } catch (error) {
