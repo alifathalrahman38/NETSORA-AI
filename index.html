@@ -439,8 +439,14 @@ function mergeAssets(records){
   const newPorts=Array.isArray(record.ports)?record.ports:Array.isArray(record.interfaces)?record.interfaces:[];
   const portKey=p=>String(p&&typeof p==='object'?(p.name||p.ifName||p.interface||p.index||p.port||''):'');
   const portMap=new Map(oldPorts.filter(p=>p&&typeof p==='object').map((p,i)=>[portKey(p)||String(i),p]));
-  newPorts.filter(p=>p&&typeof p==='object').forEach((p,i)=>{const key=portKey(p)||String(i),before=portMap.get(key)||{};['oper_status','operStatus','status','admin_status','vlan','vlan_id','pvid','speed'].forEach(field=>{if(before[field]!==undefined&&p[field]!==undefined&&String(before[field])!==String(p[field]))history.push({event:'port_change',field,status:'تغير '+key+' / '+field+': '+String(before[field])+' ← '+String(p[field]),time:now,timestamp:now})});portMap.set(key,{...before,...p})});
+  newPorts.filter(p=>p&&typeof p==='object').forEach((p,i)=>{const key=portKey(p)||String(i),before=portMap.get(key)||{};['oper_status','operStatus','status','admin_status','vlan','vlan_id','pvid','speed'].forEach(field=>{if(before[field]!==undefined&&p[field]!==undefined&&String(before[field])!==String(p[field]))history.push({event:'port_change',field,status:'تغير '+key+' / '+field+': '+String(before[field])+' ← '+String(p[field]),time:now,timestamp:now})});
+   const oldState=String(before.oper_status||before.operStatus||before.status||'').toLowerCase(),newState=String(p.oper_status||p.operStatus||p.status||'').toLowerCase();
+   const downState=/down|inactive|disabled|not.?present|غير متصل|متوقف/.test(newState);
+   const upState=/up|active|connected|running|متصل|يعمل/.test(newState);
+   if(oldState&&newState&&oldState!==newState&&(downState||upState)){const deviceLabel=record.name||record.host||record.ip||record.mac||'جهاز';const portLabel=p.name||p.ifName||p.interface||p.port||key;const message='تغيرت حالة '+deviceLabel+' / '+portLabel+' إلى '+newState;savePortAlert(message,downState?'critical':'low',{host:record.host||record.ip||'',mac:record.mac||'',port:portLabel,previous:oldState,current:newState});}portMap.set(key,{...before,...p})});
   const mergedPorts=Array.from(portMap.values()).slice(0,512);
+  const priorStatus=String(old.status||old.pingStatus||'').toLowerCase(),nextStatus=String(clean.status||clean.pingStatus||'').toLowerCase();
+  if(priorStatus&&nextStatus&&priorStatus!==nextStatus&&(/offline|down|غير متصل|لا يرد/.test(nextStatus)||/online|up|يرد|متصل/.test(nextStatus))){const label=record.name||record.host||record.ip||record.mac||'جهاز';savePortAlert('تغيرت حالة الجهاز '+label+' إلى '+nextStatus,/offline|down|غير متصل|لا يرد/.test(nextStatus)?'critical':'low',{host:record.host||record.ip||'',mac:record.mac||'',previous:priorStatus,current:nextStatus})}
   const oc=Number(old.confidence),nc=Number(clean.confidence),confidence=Math.max(Number.isFinite(oc)?oc:0,Number.isFinite(nc)?nc:0);
   const merged={...old,...clean,ports:mergedPorts,sources,source:sources.join(' + '),evidence,openPorts:ports,confidence,history:history.slice(-50),firstSeen:old.firstSeen||record.firstSeen||now,lastSeen:now};if(index>=0)rows[index]=merged;else rows.push(merged);
  });
