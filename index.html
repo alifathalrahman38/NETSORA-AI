@@ -443,7 +443,7 @@ function mergeAssets(records){
 function canonicalAdapterAssets(payload,vendor,controllerHost){
  const rows=payload.canonical_devices||payload.devices;
  if(!Array.isArray(rows)||!rows.length)return null;
- return rows.map(d=>({
+ const mapped=rows.map(d=>({
   name:d.hostname||d.model||d.role||vendor,host:d.ip||controllerHost||'',mac:d.mac||'',
   vendor:d.vendor||vendor,type:d.role||d.device_type||'جهاز شبكة',
   protocol:(d.sources||[vendor]).join(' + '),site:'غير محدد',
@@ -451,9 +451,14 @@ function canonicalAdapterAssets(payload,vendor,controllerHost){
   model:d.model||'',serial:d.serial||d.serial_number||'',platform:d.platform||'',version:d.version||'',
   interface:d.interface||'',bridge:d.bridge||'',bridgePort:d.bridge_port||'',
   vlan:d.vlan_id||'',status:d.status||'تمت القراءة',
-  confidence:d.confidence||0,evidence:d.evidence||[],
+  ports:d.ports||d.interfaces||[],confidence:d.confidence||0,evidence:d.evidence||[],
   conflicts:d.conflicts||[],registryId:d.id,kind:'سجل موحد'
- })).filter(x=>x.host||x.mac);
+ }));
+ if(vendor==='SNMP'&&Array.isArray(payload.inventory?.interfaces)){
+  const target=mapped.find(x=>x.host===controllerHost)||mapped[0];
+  if(target)target.ports=payload.inventory.interfaces;
+ }
+ return mapped.filter(x=>x.host||x.mac);
 }
 function adapterAssets(payload,vendor,controllerHost){
  const inv=payload.inventory||{},router=payload.router||{},out=[];
@@ -465,7 +470,7 @@ function adapterAssets(payload,vendor,controllerHost){
    vendor:item.vendor||vendor,type:item.device_type||item.type||kind,protocol:payload.transport||'API / SNMP',
    site:item.site||inv.site||'غير محدد',source:'NETSORA '+vendor,kind,
    status:item.state||item.status||item.operStatus||'تمت القراءة',
-   model:item.model||item.neighbor_board||item.interface||'',platform:item.neighbor_platform||item.platform||'',version:item.neighbor_version||item.version||'',interface:item.interface||'',bridge:item.bridge||'',bridgePort:item.bridge_port||'',vlan:item.vlan_id||'',bridgePvid:item.bridge_port_pvid||'',confidence:item.classification_confidence||1,evidence:item.classification_evidence||['قراءة مباشرة من موصل '+vendor]});
+   model:item.model||item.neighbor_board||item.interface||'',platform:item.neighbor_platform||item.platform||'',version:item.neighbor_version||item.version||'',interface:item.interface||'',bridge:item.bridge||'',bridgePort:item.bridge_port||'',vlan:item.vlan_id||'',bridgePvid:item.bridge_port_pvid||'',ports:item.ports||item.interfaces||[],portSpeed:item.speed||'',portStatus:item.oper_status||item.operStatus||item.status||'',confidence:item.classification_confidence||1,evidence:item.classification_evidence||['قراءة مباشرة من موصل '+vendor]});
  };
  if(router.identity||router.resource){
   const identity=(router.identity||[])[0]||{},resource=(router.resource||[])[0]||{},board=(router.routerboard||[])[0]||{};
@@ -477,7 +482,7 @@ function adapterAssets(payload,vendor,controllerHost){
   (inv.clients||[]).forEach(d=>put(d,'عميل متصل'));
   if(inv.identity||inv.system){
    const id=inv.identity||inv.system||{};
-   put({ip:controllerHost,name:id.sysName||id.name||'جهاز SNMP',model:id.sysDescr||'',status:'تمت القراءة'},'جهاز SNMP');
+   put({ip:controllerHost,name:id.sysName||id.name||'جهاز SNMP',model:id.sysDescr||'',status:'تمت القراءة',interfaces:inv.interfaces||[]},'جهاز SNMP');
   }
   if(!out.length&&controllerHost)put({ip:controllerHost,name:inv.platform||vendor,status:'تمت القراءة'},'جهاز');
  }
