@@ -20,11 +20,11 @@ def one(pattern: str, content: str, label: str) -> str:
         raise SystemExit(f"Missing release metadata: {label}")
     return match.group(1)
 
-version = one(r'^VERSION = "([0-9]+\\.[0-9]+\\.[0-9]+)"', agent, "Agent VERSION")
+version = one(r'^VERSION = "([0-9]+[.][0-9]+[.][0-9]+)"', agent, "Agent VERSION")
 android_version = one(r"versionName ['\"]([^'\"]+)['\"]", gradle, "Android versionName")
-version_code = int(one(r"versionCode (\\d+)", gradle, "Android versionCode"))
-native_version = one(r'return "([0-9]+\\.[0-9]+\\.[0-9]+)-android-native";', native, "Android native bridge")
-test_version = one(r'self\\.assertEqual\\(VERSION, "([^"]+)"\\)', tests, "Agent test version")
+version_code = int(one(r"versionCode ([0-9]+)", gradle, "Android versionCode"))
+native_version = one(r'return "([0-9]+[.][0-9]+[.][0-9]+)-android-native";', native, "Android native bridge")
+test_version = one(r'self[.]assertEqual[(]VERSION, "([^"]+)"[)]', tests, "Agent test version")
 
 checks = {
     "Agent": version,
