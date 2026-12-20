@@ -110,13 +110,18 @@ def merge_observations(source_rows: dict[str, list[dict]]) -> list[dict]:
             if not item["ip"] and not item["mac"] and not item["hostname"]:
                 continue
             existing = by_mac.get(item["mac"]) if item["mac"] else None
+            identity_conflict = None
             if existing is None and item["ip"]:
                 candidate = by_ip.get(item["ip"])
                 # A reused DHCP address with two different valid MACs is a
-                # different device identity, not an alias of the old device.
-                if candidate is not None and (
-                        not candidate.get("mac") or not item["mac"]
-                        or candidate.get("mac") == item["mac"]):
+                # different device identity. Preserve the collision as evidence.
+                if candidate is not None and candidate.get("mac") and item["mac"] and candidate["mac"] != item["mac"]:
+                    identity_conflict = {"field": "mac",
+                                         "values": [candidate["mac"], item["mac"]],
+                                         "reason": "same private IPv4 observed with different MAC identities"}
+                    if identity_conflict not in candidate["conflicts"]:
+                        candidate["conflicts"].append(identity_conflict)
+                elif candidate is not None:
                     existing = candidate
             if existing is None:
                 existing = {
@@ -129,6 +134,8 @@ def merge_observations(source_rows: dict[str, list[dict]]) -> list[dict]:
                     "source_records": [], "conflicts": [],
                 }
                 devices.append(existing)
+                if identity_conflict:
+                    existing["conflicts"].append(identity_conflict)
             # Prefer populated values; record disagreements for operator review.
             for field in ("ip", "mac", "hostname", "vendor", "model", "serial", "role",
                           "platform", "version", "interface", "bridge",
