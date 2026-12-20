@@ -75,9 +75,14 @@ function renderDeviceServices(){
  const host=$('networkOpsCenter');if(!host||typeof window.getAssets!=='function')return;
  const assets=window.getAssets(),cameras=assets.filter(a=>kind(a)==='camera'),aps=assets.filter(a=>kind(a)==='ap');
  const connected=arr=>arr.filter(a=>state(a)==='متصل').length;
+ const sumKnown=(rows,keys)=>rows.reduce((n,a)=>{for(const key of keys){const v=a[key];if(Number.isFinite(Number(v))&&v!==''&&v!==null)return n+Number(v)}return n},0);
+ const cameraChannels=sumKnown(cameras,['camera_count','channels_total','channel_count','channels']);
+ const apClients=sumKnown(aps,['connected_clients','client_count','clients_count','stations']);
+ const hasCameraChannels=cameras.some(a=>['camera_count','channels_total','channel_count','channels'].some(k=>Number.isFinite(Number(a[k]))&&a[k]!==''&&a[k]!==null));
+ const hasApClients=aps.some(a=>['connected_clients','client_count','clients_count','stations'].some(k=>Number.isFinite(Number(a[k]))&&a[k]!==''&&a[k]!==null));
  const cards=[
-  {title:'أنظمة الكاميرات وNVR',total:cameras.length,online:connected(cameras),note:'أجهزة NVR والكاميرات المسجلة فقط',icon:'◉'},
-  {title:'نقاط الوصول Wi-Fi',total:aps.length,online:connected(aps),note:'نقاط الوصول المسجلة فقط',icon:'⌁'}
+  {title:'أنظمة الكاميرات وNVR',total:cameras.length,online:connected(cameras),extra:hasCameraChannels?' · '+cameraChannels+' قناة/كاميرا حسب المصدر':'',note:'أجهزة التسجيل والكاميرات المسجلة',icon:'◉'},
+  {title:'نقاط الوصول Wi-Fi',total:aps.length,online:connected(aps),extra:hasApClients?' · '+apClients+' عميل حسب المصدر':'',note:'نقاط الوصول المسجلة',icon:'⌁'}
  ];
  let panel=host.querySelector('.netsora-services-summary');if(!panel){panel=document.createElement('section');panel.className='netsora-services-summary';host.append(panel)}
  panel.innerHTML='';
@@ -85,8 +90,8 @@ function renderDeviceServices(){
   const card=document.createElement('article');card.className='netsora-service-card';
   card.innerHTML='<span class="netsora-service-icon"></span><div><b></b><strong></strong><small></small></div>';
   card.querySelector('.netsora-service-icon').textContent=x.icon;card.querySelector('b').textContent=x.title;
-  card.querySelector('strong').textContent=x.online+' متصل من '+x.total;
-  card.querySelector('small').textContent=x.note+' · الحالة حسب آخر Ping';
+  card.querySelector('strong').textContent=x.online+' متصل من '+x.total+(x.extra||'');
+  card.querySelector('small').textContent=x.note+' · الحالة حسب آخر Ping / بيانات الموصل';
   panel.append(card);
  });
  const disclaimer=document.createElement('p');disclaimer.className='netsora-service-note';
