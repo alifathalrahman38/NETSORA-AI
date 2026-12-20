@@ -45,6 +45,38 @@ class DeviceRegistryEdgeCaseTests(unittest.TestCase):
             "snmpv3": [None, "not-a-row"],
         })
         self.assertEqual(devices, [])
+    def test_same_ip_with_different_valid_macs_stays_two_devices(self):
+        devices = merge_observations({
+            "routeros": [{"ip": "10.29.0.40", "mac": "aa:bb:cc:dd:ee:40",
+                          "hostname": "old-device"}],
+            "snmpv3": [{"ip": "10.29.0.40", "mac": "aa:bb:cc:dd:ee:41",
+                        "hostname": "new-device"}],
+        })
+        self.assertEqual(len(devices), 2)
+        self.assertEqual({row["mac"] for row in devices},
+                         {"aa:bb:cc:dd:ee:40", "aa:bb:cc:dd:ee:41"})
+
+    def test_link_local_and_multicast_ips_are_not_inventory_identity(self):
+        for ip in ("169.254.1.10", "224.0.0.1", "127.0.0.1", "0.0.0.0"):
+            with self.subTest(ip=ip):
+                row = normalize_observation({"ip": ip, "hostname": "test"}, "local")
+                self.assertEqual(row["ip"], "")
+
+    def test_private_ip_is_normalized(self):
+        row = normalize_observation({"ip": "10.29.0.99"}, "routeros")
+        self.assertEqual(row["ip"], "10.29.0.99")
+
+    def test_source_evidence_is_preserved_across_adapter_merge(self):
+        devices = merge_observations({
+            "routeros": [{"ip": "10.29.0.50", "mac": "aa:bb:cc:dd:ee:50",
+                          "evidence": ["ARP table"]}],
+            "snmpv3": [{"ip": "10.29.0.50", "mac": "aa:bb:cc:dd:ee:50",
+                        "evidence": ["sysDescr"]}],
+        })
+        self.assertEqual(len(devices), 1)
+        self.assertEqual(set(devices[0]["evidence"]), {"ARP table", "sysDescr"})
+        self.assertEqual(set(devices[0]["sources"]), {"routeros", "snmpv3"})
+
 
 
 if __name__ == "__main__":
