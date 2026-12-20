@@ -1,4 +1,22 @@
 plugins { id 'com.android.application' }
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+}
+
+// Bundle the same dashboard used by GitHub Pages into the Android APK.
+def webRoot = rootProject.projectDir.parentFile
+tasks.register('copyNetsoraWebAssets', Copy) {
+    from(webRoot) {
+        include 'index.html'
+        include 'privacy.html'
+        include 'manifest.webmanifest'
+        include 'assets/**'
+    }
+    into layout.projectDirectory.dir('src/main/assets/netsora')
+}
+tasks.named('preBuild').configure { dependsOn tasks.named('copyNetsoraWebAssets') }
+
 android {
     namespace 'com.netsora.ai'
     compileSdk 36
