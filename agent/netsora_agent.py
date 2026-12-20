@@ -223,7 +223,22 @@ def unifi_observations(inventory: dict) -> dict[str, list[dict]]:
 def capabilities_payload() -> dict:
     """Advertise only capabilities that are implemented in this local Agent."""
     return {
-        "discovery": ["icmp", "arp", "reverse_dns", "tcp_fingerprint"],
+        "discovery": ["icmp", "arp", "reverse_dns", "tcp_fingerprint",
+                       "onvif_ws_discovery", "ssdp", "snmpv3_identity"],
+        "vendor_fingerprints": {
+            "registry": "vendor_registry.py",
+            "camera_vendors": ["Hikvision", "Dahua", "Axis", "Uniview", "Hanwha Vision",
+                               "Bosch", "Vivotek", "Reolink", "Avigilon", "Pelco",
+                               "Tiandy", "TVT", "Milesight"],
+            "wifi_network_vendors": ["Ubiquiti", "Cisco", "Cisco Meraki", "Aruba", "HPE",
+                                     "TP-Link", "Ruijie", "Ruckus", "Cambium", "Huawei",
+                                     "H3C", "Extreme Networks", "Netgear", "D-Link",
+                                     "Zyxel", "Grandstream", "MikroTik"],
+            "server_storage_vendors": ["Dell", "HPE", "Lenovo", "Supermicro", "Fujitsu",
+                                       "IBM", "VMware", "Microsoft", "Proxmox", "Nutanix",
+                                       "Synology", "QNAP", "TrueNAS", "NetApp", "Dell EMC"],
+            "note": "Vendor/model identification is best-effort. Exact model requires explicit device evidence."
+        },
         "snmp": {"available": importlib.util.find_spec("pysnmp") is not None, "status": "installed" if importlib.util.find_spec("pysnmp") is not None else "optional_dependency_missing", "version": "v3",
             "security": "authPriv", "mode": "read_only",
             "note": "Requires optional pysnmp>=7,<8; UDP/161; private IPv4 target only."},
