@@ -18,19 +18,25 @@ const sectionMeta={
 };
 const kind=a=>{
  const s=[a.type,a.name,a.vendor].filter(Boolean).join(' ').toLowerCase();
- if(/router|راوتر|gateway|mikrotik/.test(s))return 'router';
- if(/switch|سويتش/.test(s))return 'switch';
- if(/access point|نقطة وصول|wi.?fi|wireless/.test(s))return 'ap';
- if(/nvr|dvr|كاميرا|camera/.test(s))return 'camera';
+ if(/firewall|جدار ناري|fortigate|pfsense|sophos/.test(s))return 'firewall';
+ if(/router|راوتر|gateway|mikrotik|udm/.test(s))return 'router';
+ if(/switch|سويتش|catalyst/.test(s))return 'switch';
+ if(/access point|نقطة وصول|wi.?fi|wireless|unifi ap|omada/.test(s))return 'ap';
+ if(/nvr|dvr|كاميرا|camera|hikvision|dahua/.test(s))return 'camera';
+ if(/server|سيرفر|خادم|windows server|linux server/.test(s))return 'server';
+ if(/printer|طابعة|print/.test(s))return 'printer';
+ if(/nas|synology|qnap|storage|تخزين/.test(s))return 'storage';
+ if(/controller|وحدة تحكم|مدير لاسلكي|wireless controller/.test(s))return 'controller';
+ if(/ups|طاقة احتياطية/.test(s))return 'ups';
  return 'device';
 };
-const state=a=>String(a.pingStatus||a.status||'').startsWith('يرد')?'متصل':a.pingStatus?'لم يرد':'غير مفحوص';
+const state=a=>{const raw=String(a.pingStatus||a.status||'').trim().toLowerCase();if(/يرد|online|connected|reachable|up|متصل|يعمل/.test(raw))return 'متصل';if(/لم يرد|offline|disconnected|unreachable|down|غير متصل/.test(raw))return 'لم يرد';return 'غير مفحوص'};
 function deviceButton(a,meta){
  const b=document.createElement('button');b.type='button';b.className='netsora-tree-device';
- const k=kind(a),glyph={router:'◈',switch:'▤',ap:'⌁',camera:'◉',device:'▣'}[k];
+ const k=kind(a),glyph={router:'◈',firewall:'⬡',switch:'▤',ap:'⌁',camera:'◉',server:'▥',printer:'▧',storage:'▤',controller:'⌘',ups:'ϟ',device:'▣'}[k]||'▣';
  b.innerHTML='<span class="netsora-tree-glyph">'+glyph+'</span><span class="netsora-tree-copy"><b></b><small></small></span><i></i>';
  b.querySelector('b').textContent=a.name||a.host||a.type||'جهاز شبكة';
- b.querySelector('small').textContent=[a.host||'IP غير متاح',a.mac||'MAC غير متاح',state(a)].join(' · ');
+ b.querySelector('small').textContent=[a.model||a.vendor||a.host||'IP غير متاح',a.host||'IP غير متاح',a.mac||'MAC غير متاح',state(a)].join(' · ');
  b.querySelector('i').className='netsora-tree-state '+(state(a)==='متصل'?'up':state(a)==='لم يرد'?'down':'unknown');
  b.style.setProperty('--branch',meta.color);
  b.addEventListener('click',()=>{if(typeof window.showMapDevice==='function')window.showMapDevice(a,b);else if($('mapInspector'))$('mapInspector').textContent=[a.name,a.host,a.mac,a.type].filter(Boolean).join(' · ')});
@@ -48,6 +54,8 @@ function renderTopology(){
  head.innerHTML='<b>الخريطة الهرمية للأجهزة المرصودة</b><small></small>';
  head.querySelector('small').textContent=assets.length+' أصل مسجل · الروابط بين الأقسام تنظيم بصري وليست إثباتاً لوصلات فيزيائية';
  host.append(head);
+ const search=document.createElement('input');search.type='search';search.className='netsora-tree-search';search.placeholder='ابحث بالاسم أو IP أو MAC أو الشركة أو الموديل';search.setAttribute('aria-label','البحث في أجهزة خريطة الشبكة');
+ search.addEventListener('input',()=>{const q=search.value.trim().toLowerCase();host.querySelectorAll('.netsora-tree-device').forEach(el=>{el.hidden=!!q&&!el.dataset.search.includes(q)});host.querySelectorAll('.netsora-tree-branch').forEach(el=>{const n=el.querySelectorAll('.netsora-tree-device:not([hidden])').length;const small=el.querySelector('.netsora-tree-branch-title small');if(small)small.textContent=n+' ظاهر'})});host.append(search);
  const rootNode=document.createElement('div');rootNode.className='netsora-tree-root';
  rootNode.innerHTML='<span>◈</span><b></b><small></small>';
  rootNode.querySelector('b').textContent=root?(root.name||root.host||'بوابة الشبكة'):'بوابة الشبكة غير محددة';
@@ -64,8 +72,8 @@ function renderTopology(){
   col.append(stem,title);
   const list=document.createElement('div');list.className='netsora-tree-branch-devices';
   if(!items.length){const empty=document.createElement('div');empty.className='netsora-tree-empty';empty.textContent='لا توجد أجهزة مصنفة هنا';list.append(empty)}
-  items.slice(0,30).forEach(a=>list.append(deviceButton(a,meta)));
-  if(items.length>30){const more=document.createElement('small');more.className='netsora-tree-more';more.textContent='يعرض 30 من '+items.length+' جهازاً؛ راجع إدارة الأجهزة للقائمة الكاملة';list.append(more)}
+  items.slice(0,100).forEach(a=>{const card=deviceButton(a,meta);card.dataset.search=[a.name,a.host,a.ip,a.mac,a.vendor,a.model,a.type,a.site].filter(Boolean).join(' ').toLowerCase();list.append(card)});
+  if(items.length>100){const more=document.createElement('small');more.className='netsora-tree-more';more.textContent='يعرض أول 100 من '+items.length+' جهازاً؛ افتح سجل الأجهزة للقائمة الكاملة';list.append(more)}
   col.append(list);branches.append(col);
  });
  host.append(branches);
@@ -97,6 +105,7 @@ function renderDeviceServices(){
  const disclaimer=document.createElement('p');disclaimer.className='netsora-service-note';
  disclaimer.textContent='عدد قنوات الكاميرات والعملاء المتصلين بكل نقطة وصول لا يمكن تأكيده من سجل IP وحده؛ يلزم ربط API الخاص بالـ NVR أو وحدة تحكم Wi-Fi وتوفير صلاحيات قراءة.';panel.append(disclaimer);
 }
+const style=document.createElement('style');style.textContent=".netsora-tree-search{display:block;width:100%;margin:0 0 15px;padding:11px 13px;border:1px solid #27577c;border-radius:10px;background:#07182b;color:#eef8ff;font:inherit;font-size:11px;outline:none}.netsora-tree-search:focus{border-color:#39c7ff;box-shadow:0 0 0 3px #168bca22}.netsora-tree-device[hidden]{display:none!important}.netsora-tree-device{transition:background .15s,border-color .15s,transform .15s}.netsora-tree-device:focus-visible,.netsora-tree-root:focus-visible{outline:2px solid #5dd8ff;outline-offset:2px}.netsora-tree-branch-title small{font-variant-numeric:tabular-nums}@media(max-width:760px){.netsora-tree-search{font-size:10px;padding:10px}.netsora-tree-heading small{text-align:right;line-height:1.6}}";document.head.append(style);
 const original=window.renderHomeInsights;
 window.renderHomeInsights=function(){if(typeof original==='function')original();renderTopology();renderDeviceServices()};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>window.renderHomeInsights());else window.renderHomeInsights();
