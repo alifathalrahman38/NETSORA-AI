@@ -665,7 +665,7 @@ document.getElementById('importAssetsBtn').addEventListener('click',()=>document
  });
  document.getElementById('exportCsvBtn').addEventListener('click',()=>{
  const fields=[['name','اسم الجهاز'],['host','IP'],['mac','MAC'],['vendor','الشركة'],['type','النوع'],['model','الموديل'],['serial','الرقم التسلسلي'],['site','الموقع'],['pingStatus','حالة Ping'],['pingLatencyMs','زمن الاستجابة ms'],['interface','الواجهة'],['bridge','Bridge'],['bridgePort','منفذ السويتش'],['vlan','VLAN'],['source','مصدر البيانات'],['lastSeen','آخر ظهور']];
- const quote=v=>{let value=String(v??'');if(/^[=+\\-@]/.test(value.trimStart()))value="'"+value;return '"'+value.replace(/"/g,'""')+'"'};
+ const quote=v=>{let value=String(v??'');if(/^[=+@-]/.test(value.trimStart()))value="'"+value;return '"'+value.replace(/"/g,'""')+'"'};
  const lines=[fields.map(x=>quote(x[1])).join(','),...getAssets().map(row=>fields.map(([key])=>quote(row[key])).join(','))];
  const blob=new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
  a.href=url;a.download='netsora-assets.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
