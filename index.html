@@ -649,7 +649,7 @@ document.getElementById('runCheck').addEventListener('click',async()=>{
  log.textContent=ready?'اكتمل فحص المكونات المحلية. حدود الاكتشاف /21 والمراقبة 100 جهاز في الطلب. حالة الموصلات تعكس قدرات Agent، ولا تعني أن الراوتر أو أجهزة الشبكة متصلة حالياً.':'اكتمل فحص الواجهة، لكن Agent غير متصل. شغّل NETSORA Local Agent لفحص موصلات الشبكة؛ لم يتم اختبار الأجهزة أو بيانات اعتمادها.';
  btn.disabled=false;
 });
-document.getElementById('exportBtn').addEventListener('click',()=>{const blob=new Blob([JSON.stringify({app:'NETSORA AI',schema:2,assets:getAssets()},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='netsora-assets.json';a.click();URL.revokeObjectURL(url)});
+document.getElementById('exportBtn').addEventListener('click',()=>{const blob=new Blob([JSON.stringify({app:'NETSORA AI',schema:2,assets:getAssets()},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='netsora-assets.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)});
 document.getElementById('importAssetsBtn').addEventListener('click',()=>document.getElementById('importAssetsFile').click());
  document.getElementById('importAssetsFile').addEventListener('change',async event=>{
   const file=event.target.files&&event.target.files[0];event.target.value='';if(!file)return;
@@ -665,7 +665,7 @@ document.getElementById('importAssetsBtn').addEventListener('click',()=>document
  });
  document.getElementById('exportCsvBtn').addEventListener('click',()=>{
  const fields=[['name','اسم الجهاز'],['host','IP'],['mac','MAC'],['vendor','الشركة'],['type','النوع'],['model','الموديل'],['serial','الرقم التسلسلي'],['site','الموقع'],['pingStatus','حالة Ping'],['pingLatencyMs','زمن الاستجابة ms'],['interface','الواجهة'],['bridge','Bridge'],['bridgePort','منفذ السويتش'],['vlan','VLAN'],['source','مصدر البيانات'],['lastSeen','آخر ظهور']];
- const quote=v=>{let value=String(v??'');if(/^[\\s]*[=+@\\-\\t\\r]/.test(value))value="'"+value;return '"'+value.replace(/"/g,'""')+'"'};
+ const quote=v=>{let value=String(v??'');if(/^[=+\\-@]/.test(value.trimStart()))value="'"+value;return '"'+value.replace(/"/g,'""')+'"'};
  const lines=[fields.map(x=>quote(x[1])).join(','),...getAssets().map(row=>fields.map(([key])=>quote(row[key])).join(','))];
  const blob=new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
  a.href=url;a.download='netsora-assets.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
