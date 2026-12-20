@@ -95,13 +95,16 @@ class DeviceRegistryTests(unittest.TestCase):
         self.assertEqual(item["ip"], "")
         self.assertEqual(item["hostname"], "x")
 
-    def test_conflicting_identifiers_are_preserved(self):
+    def test_conflicting_identifiers_are_preserved_without_merging_devices(self):
         devices = merge_observations({
             "routeros": [{"ip": "10.29.0.8", "mac": "aa:bb:cc:dd:ee:ff"}],
             "snmp": [{"ip": "10.29.0.8", "mac": "11:22:33:44:55:66"}],
         })
-        self.assertEqual(len(devices), 1)
-        self.assertTrue(any(c["field"] == "mac" for c in devices[0]["conflicts"]))
+        self.assertEqual(len(devices), 2)
+        self.assertEqual({row["mac"] for row in devices},
+                         {"aa:bb:cc:dd:ee:ff", "11:22:33:44:55:66"})
+        self.assertTrue(all(any(c["field"] == "mac" for c in row["conflicts"])
+                            for row in devices))
 
 if __name__ == "__main__":
     unittest.main()
