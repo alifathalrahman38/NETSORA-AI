@@ -7,6 +7,7 @@ commands are exposed by this module.
 from __future__ import annotations
 
 import ipaddress
+import re
 import socket
 import ssl
 from typing import Iterable
@@ -134,16 +135,27 @@ def classify_neighbor_observation(platform: str = "", board: str = "",
     if "aruba" in values:
         return "Aruba network device", 0.90, evidence
     return "غير محدد — بيانات الجار لا تكفي", 0.0, evidence
+def _valid_unicast_mac(value: str) -> str:
+    """Normalize a real individual MAC before using bridge-table identity."""
+    mac = str(value or "").strip().replace("-", ":").lower()
+    if not re.fullmatch(r"(?:[0-9a-f]{2}:){5}[0-9a-f]{2}", mac):
+        return ""
+    octets = bytes(int(part, 16) for part in mac.split(":"))
+    if octets == b"\\x00" * 6 or octets == b"\\xff" * 6 or octets[0] & 0x01:
+        return ""
+    return mac
+
+
 def merge_bridge_host_observations(devices: list[dict], bridge_hosts: list[dict]) -> list[dict]:
     """Retain learned bridge MACs even when ARP/DHCP has no IP for them."""
     by_mac = {}
     for device in devices:
-        mac = str(device.get("mac", "")).replace("-", ":").lower()
+        mac = _valid_unicast_mac(device.get("mac", ""))
         if mac:
             device["mac"] = mac
             by_mac[mac] = device
     for row in bridge_hosts:
-        mac = str(row.get("mac-address", "")).replace("-", ":").lower()
+        mac = _valid_unicast_mac(row.get("mac-address", ""))
         if not mac:
             continue
         item = by_mac.get(mac)
