@@ -18,6 +18,11 @@
 - The 50 release-readiness contracts are static guardrails, not a substitute for a successful build and physical-device field testing.
 - RouterOS, UniFi and SNMP management integrations remain read-only and require the local Agent on a trusted computer; remote access is not enabled.
 
+## Automated validation
+
+- CI runs the Agent unit/safety tests, dashboard JavaScript checks, release metadata checks, and 50 static release-readiness contracts before packaging.
+- A passing CI build does not replace the physical Android field test.
+
 ## Field validation
 
 Follow [the Android 0.5.10 field test checklist](ANDROID_FIELD_TEST_0.5.10.md) and compare discovery results with the router/controller inventory before relying on completeness.
