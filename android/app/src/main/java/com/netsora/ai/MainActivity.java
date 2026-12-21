@@ -378,10 +378,8 @@ public class MainActivity extends Activity {
             }
         }
         JSONObject result = new JSONObject();
-        long scanDurationMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - scanStartedNanos);
         try {
             result.put("devices", devices);
-            result.put("scan_duration_ms", scanDurationMs);
             result.put("scanned", completed.get());
             result.put("scan_total", total);
             result.put("scan_duration_ms", android.os.SystemClock.elapsedRealtime() - scanStartedAt);
