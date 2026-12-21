@@ -95,7 +95,7 @@ public class MainActivity extends Activity {
     }
 
     private class NativeBridge {
-        @JavascriptInterface public String version() { return "1.0.0-android-native"; }
+        @JavascriptInterface public String version() { return "2.5.10-android-native"; }
 
         @JavascriptInterface public String localNetworkCidr() {
             // Inspect every Android Wi-Fi network, not only the default route.
