@@ -13,7 +13,7 @@ from adapter_framework import DEFAULT_REGISTRY
 from deployment_profiles import validate_profile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.5.10"
+VERSION = "2.5.10"
 AGENT_STARTED_AT = time.monotonic()
 ALLOWED_ORIGINS = {"https://alifathalrahman38.github.io", "https://appassets.androidplatform.net", "http://localhost:8000", "http://127.0.0.1:8000"}
 ALLOWED_HOSTS = {"127.0.0.1:8765", "localhost:8765", "127.0.0.1", "localhost"}
