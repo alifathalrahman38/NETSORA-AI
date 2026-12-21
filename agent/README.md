@@ -1,4 +1,4 @@
-# NETSORA AI — Local Agent 0.5.8
+# NETSORA AI — Local Agent 0.5.10
 
 This Python service is the trusted-LAN bridge used by the NETSORA AI dashboard. It is not a cloud relay and does not currently provide phone-to-school remote access.
 
