@@ -20,6 +20,8 @@ on:
       - 'docs/ANDROID_FIELD_TEST_0.5.9.md'
       - 'scripts/**'
       - '.github/workflows/netsora-builds.yml'
+  pull_request:
+    branches: [main, master]
   workflow_dispatch:
 
 concurrency:
