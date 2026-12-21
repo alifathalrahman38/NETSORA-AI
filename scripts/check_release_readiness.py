@@ -22,7 +22,7 @@ android_manifest = read("android/app/src/main/AndroidManifest.xml")
 workflow = read(".github/workflows/netsora-builds.yml")
 readme = read("README.md")
 play = read("docs/GOOGLE_PLAY_RELEASE.md")
-notes = read("docs/RELEASE_NOTES_0.5.8.md")
+notes = read("docs/RELEASE_NOTES_0.5.10.md")
 
 checks = [
     ("01 Agent release version", 'VERSION = "0.5.10"' in agent),
@@ -74,7 +74,7 @@ checks = [
     ("47 Dashboard retains state-transition history", "عاد الجهاز للاستجابة" in dashboard),
     ("48 Android blocks cleartext traffic", 'android:usesCleartextTraffic="false"' in android_manifest),
     ("49 CI runs Agent and dashboard gates", "agent-tests:" in workflow and "dashboard-check:" in workflow),
-    ("50 Google Play checklist matches 0.5.10", "0.5.10" in play and "versionCode 16" in play),
+    ("50 Google Play checklist matches 0.5.10", "0.5.10" in play and "versionCode 17" in play),
 ]
 
 failed = [name for name, passed in checks if not passed]
