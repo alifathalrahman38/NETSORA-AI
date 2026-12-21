@@ -1,4 +1,4 @@
-# NETSORA AI — Local Agent 0.5.8
+# NETSORA AI — Local Agent 0.5.10
 
 This Python service is the trusted-LAN bridge used by the NETSORA AI dashboard. It is not a cloud relay and does not currently provide phone-to-school remote access.
 
@@ -28,7 +28,7 @@ This Python service is the trusted-LAN bridge used by the NETSORA AI dashboard. 
 - A future remote mode must use an outbound, authenticated, encrypted private tunnel (for example, a managed WireGuard-based private network), explicit device enrollment/pairing, per-device revocation, and a narrowly scoped authenticated Agent interface. It must be tested from an external network before being described as working.
 - RouterOS, UniFi, and SNMP adapters have unit/input tests, but have not yet been certified against the school's physical RB3011, UDM, switches, NVRs, or attendance terminals. Use a dedicated least-privilege account and trusted certificates.
 - Discovery may miss devices that block ICMP and are absent from the host computer's ARP cache. MAC addresses are only available when the operating system has learned them. Port/OUI-based vendor and device labels are estimates.
-- Android native discovery is currently limited to one private IPv4 `/24` at a time; the Python Agent supports up to `/21`.
+- Android native discovery supports one private IPv4 subnet from `/21` through `/30` at a time; the Python Agent supports up to `/21`.
 
 ## Run locally
 

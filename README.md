@@ -4,8 +4,8 @@
 
 ## Current release
 
-- Dashboard / Agent: **0.5.8**
-- Android: **0.5.8** (versionCode 15)
+- Dashboard / Agent: **0.5.10**
+- Android: **0.5.10** (versionCode 17)
 - Local Agent listen address: 127.0.0.1:8765
 - Remote access: **disabled**
 - Vendor adapters: **read-only**
@@ -64,7 +64,7 @@ Health and capability endpoints:
 ## Safety boundaries
 
 - Agent binds to loopback only.
-- Discovery is limited to one private IPv4 /21 or smaller.
+- Discovery is limited to one private IPv4 /21 or smaller (maximum 2,046 usable hosts). The Android scanner blocks overlapping scans and caps its worker pool at 48.
 - Monitoring API accepts up to 100 private IPv4 targets per request; the dashboard processes up to 2,046 registered addresses in sequential batches of 100.
 - RouterOS, UniFi and SNMP adapters expose read-only inventory operations.
 - Credentials are held in memory for a request/session and are not persisted by these adapters.
@@ -88,4 +88,4 @@ Run Agent tests:
 Check release metadata:
 - python scripts/check_release_metadata.py
 
-Dashboard JavaScript and the service worker are syntax-checked in CI. Hardware integration still needs a controlled field test against the actual RouterOS, UniFi, SNMP, NVR and attendance devices.
+Dashboard JavaScript and the service worker are syntax-checked in CI. Hardware integration still needs a controlled field test against the actual RouterOS, UniFi, SNMP, NVR and attendance devices. See `docs/ANDROID_FIELD_TEST_0.5.10.md` before relying on inventory completeness.

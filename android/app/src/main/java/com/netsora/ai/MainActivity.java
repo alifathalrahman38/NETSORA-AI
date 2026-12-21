@@ -43,10 +43,11 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 public class MainActivity extends Activity {
     private WebView webView;
+    private final java.util.concurrent.atomic.AtomicBoolean scanRunning = new java.util.concurrent.atomic.AtomicBoolean(false);
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private static final String HOME = "https://appassets.androidplatform.net/assets/netsora/index.html";
     private WebViewAssetLoader assetLoader;
-    private static final int[] PORTS = {21, 22, 23, 53, 80, 81, 443, 445, 554, 515, 631, 1883, 3389, 4370, 5000, 5001, 5900, 8000, 8001, 8080, 8081, 8443, 8883, 9000, 9100, 10000, 8291, 8728, 8729, 37777, 34567};
+    private static final int[] PORTS = {21, 22, 23, 53, 80, 443, 445, 554, 515, 631, 1883, 3389, 4370, 5000, 5001, 5900, 8000, 8080, 8443, 9100, 10000, 8291, 8728, 8729, 37777, 34567};
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -94,7 +95,7 @@ public class MainActivity extends Activity {
     }
 
     private class NativeBridge {
-        @JavascriptInterface public String version() { return "0.5.9-android-native"; }
+        @JavascriptInterface public String version() { return "0.5.10-android-native"; }
 
         @JavascriptInterface public String localNetworkCidr() {
             // Inspect every Android Wi-Fi network, not only the default route.
@@ -187,7 +188,18 @@ public class MainActivity extends Activity {
                 deliverError(e.getMessage());
                 return;
             }
-            new Thread(() -> scanCidr(cidr), "netsora-scan").start();
+            // Prevent repeated taps from launching overlapping full-subnet scans.
+            if (!scanRunning.compareAndSet(false, true)) {
+                deliverError("يوجد فحص جارٍ بالفعل. انتظر حتى تظهر نتيجته قبل بدء فحص جديد.");
+                return;
+            }
+            new Thread(() -> {
+                try {
+                    scanCidr(cidr);
+                } finally {
+                    scanRunning.set(false);
+                }
+            }, "netsora-scan").start();
         }
     }
 
@@ -238,6 +250,7 @@ public class MainActivity extends Activity {
     }
 
     private void scanCidr(String cidr) {
+        final long scanStartedAt = android.os.SystemClock.elapsedRealtime();
         final long[] range;
         try { range = validateCidr(cidr); }
         catch (Exception e) { deliverError(e.getMessage()); return; }
@@ -246,7 +259,7 @@ public class MainActivity extends Activity {
         final AtomicInteger completed = new AtomicInteger(0);
         int total = (int)(range[1] - range[0] + 1);
         final CountDownLatch latch = new CountDownLatch(total);
-        ExecutorService pool = Executors.newFixedThreadPool(96);
+        ExecutorService pool = Executors.newFixedThreadPool(48);
         for (long host = range[0]; host <= range[1]; host++) {
             final String ip = longToIp(host);
             pool.execute(() -> {
@@ -256,7 +269,7 @@ public class MainActivity extends Activity {
                     try { alive = InetAddress.getByName(ip).isReachable(250); } catch (Exception ignored) {}
                     for (int port : PORTS) {
                         try (Socket socket = new Socket()) {
-                            socket.connect(new InetSocketAddress(ip, port), 180);
+                            socket.connect(new InetSocketAddress(ip, port), 120);
                             open.put(port); alive = true;
                         } catch (Exception ignored) {}
                     }
@@ -368,6 +381,8 @@ public class MainActivity extends Activity {
         try {
             result.put("devices", devices);
             result.put("scanned", completed.get());
+            result.put("scan_total", total);
+            result.put("scan_duration_ms", android.os.SystemClock.elapsedRealtime() - scanStartedAt);
             result.put("scan_complete", scanFinished && completed.get() == total);
             result.put("cidr", longToIp(range[2]) + "/" + range[3]);
             result.put("engine", "Android native bounded IPv4 discovery");
@@ -376,7 +391,7 @@ public class MainActivity extends Activity {
                     : "انتهت مهلة الفحص قبل إكمال جميع العناوين. النتائج جزئية؛ أعد الفحص أو استخدم نطاقاً أصغر.");
         } catch (Exception ignored) {}
         final String payload = result.toString();
-        mainHandler.post(() -> webView.evaluateJavascript("window.onNativeDiscoveryResult(" + JSONObject.quote(payload) + ")", null));
+        mainHandler.post(() -> { if (webView != null) webView.evaluateJavascript("window.onNativeDiscoveryResult(" + JSONObject.quote(payload) + ")", null); });
     }
 
     private Map<String, String> readArpTable() {
@@ -508,8 +523,8 @@ public class MainActivity extends Activity {
         final int done = completed;
         final int count = total;
         final String range = cidr;
-        mainHandler.post(() -> webView.evaluateJavascript(
-                "if(window.onNativeDiscoveryProgress)window.onNativeDiscoveryProgress(" + done + "," + count + "," + JSONObject.quote(range) + ")", null));
+        mainHandler.post(() -> { if (webView != null) webView.evaluateJavascript(
+                "if(window.onNativeDiscoveryProgress)window.onNativeDiscoveryProgress(" + done + "," + count + "," + JSONObject.quote(range) + ")", null); });
     }
 
     private void deliverError(String message) {
