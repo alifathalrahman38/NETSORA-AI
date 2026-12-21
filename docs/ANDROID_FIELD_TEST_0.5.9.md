@@ -59,13 +59,14 @@ This checklist is a **test procedure**, not a claim that the checks have already
 46. Confirm no credentials are requested for passive/local discovery.
 47. Confirm router/API actions remain read-only unless a separate approved workflow explicitly exists.
 48. Save an inventory backup and verify that it can be restored.
-49. Record Android model, Android version, Wi-Fi subnet, scan duration, found-device count, and any partial-scan warning.
+49. Record Android model, Android version, Wi-Fi subnet, reported scan duration, scanned/total address counts, found-device count, and any partial-scan warning.
 50. Mark the field test complete only after comparing the results with the router/controller inventory and documenting missing devices.
 
 ## Known Android limitations
 
 - Android versions and OEM builds may restrict access to neighbour/ARP tables. A missing MAC is therefore an expected limitation, not proof that a device has no MAC.
 - A phone connected to one SSID/VLAN cannot reliably enumerate clients isolated by the access point, firewall, or other VLAN boundaries.
+- TCP service probes use a 120 ms connection timeout to reduce scan time; slow or congested devices may therefore be missed and should be cross-checked against router/controller tables.
 - Port fingerprints can suggest device classes but cannot reliably identify exact vendor/model/firmware.
 - For authoritative inventory across VLANs and managed devices, use a read-only router/controller/SNMP integration or an authorized local Agent on a machine with access to those networks.
 - Do not expose the local Agent to the public internet. Remote monitoring requires a separately reviewed, authenticated secure design.
