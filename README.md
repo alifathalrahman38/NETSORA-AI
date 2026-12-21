@@ -4,8 +4,8 @@
 
 ## Current release
 
-- Dashboard / Agent: **1.0.0**
-- Android: **1.0.0** (versionCode 18)
+- Dashboard / Agent: **2.5.10**
+- Android: **2.5.10** (versionCode 2510)
 - Local Agent listen address: 127.0.0.1:8765
 - Remote access: **disabled**
 - Vendor adapters: **read-only**
@@ -88,4 +88,4 @@ Run Agent tests:
 Check release metadata:
 - python scripts/check_release_metadata.py
 
-Dashboard JavaScript and the service worker are syntax-checked in CI. Hardware integration still needs a controlled field test against the actual RouterOS, UniFi, SNMP, NVR and attendance devices. See `docs/ANDROID_FIELD_TEST_1.0.0.md` before relying on inventory completeness.
+Dashboard JavaScript and the service worker are syntax-checked in CI. Hardware integration still needs a controlled field test against the actual RouterOS, UniFi, SNMP, NVR and attendance devices. See `docs/ANDROID_FIELD_TEST_2.5.10.md` before relying on inventory completeness.
