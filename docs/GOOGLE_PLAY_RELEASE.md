@@ -2,7 +2,7 @@
 
 ## Build configuration
 - Android application ID: `com.netsora.ai`
-- Current project version: `0.5.9` (`versionCode 16`)
+- Current project version: `0.5.10` (`versionCode 17`)
 - Minimum Android: API 23
 - Target Android: API 36
 - Play delivery format: signed Android App Bundle (`.aab`), not the debug APK.
