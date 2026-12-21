@@ -266,7 +266,7 @@ public class MainActivity extends Activity {
                 try {
                     JSONArray open = new JSONArray();
                     boolean alive = false;
-                    try { alive = InetAddress.getByName(ip).isReachable(250); } catch (Exception ignored) {}
+                    try { alive = InetAddress.getByName(ip).isReachable(200); } catch (Exception ignored) {}
                     for (int port : PORTS) {
                         try (Socket socket = new Socket()) {
                             socket.connect(new InetSocketAddress(ip, port), 120);
