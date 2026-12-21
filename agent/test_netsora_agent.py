@@ -5,7 +5,7 @@ from netsora_agent import VERSION, validate_network, validate_monitor_targets, c
 
 class DiscoveryTests(unittest.TestCase):
     def test_agent_version_matches_android_release(self):
-        self.assertEqual(VERSION, "0.5.10")
+        self.assertEqual(VERSION, "1.0.0")
 
     def test_agent_host_header_is_loopback_only(self):
         self.assertTrue(validate_agent_host("localhost:8765"))
