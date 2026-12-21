@@ -43,6 +43,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 public class MainActivity extends Activity {
     private WebView webView;
+    private final java.util.concurrent.atomic.AtomicBoolean scanRunning = new java.util.concurrent.atomic.AtomicBoolean(false);
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private static final String HOME = "https://appassets.androidplatform.net/assets/netsora/index.html";
     private WebViewAssetLoader assetLoader;
@@ -187,7 +188,18 @@ public class MainActivity extends Activity {
                 deliverError(e.getMessage());
                 return;
             }
-            new Thread(() -> scanCidr(cidr), "netsora-scan").start();
+            // Prevent repeated taps from launching overlapping full-subnet scans.
+            if (!scanRunning.compareAndSet(false, true)) {
+                deliverError("يوجد فحص جارٍ بالفعل. انتظر حتى تظهر نتيجته قبل بدء فحص جديد.");
+                return;
+            }
+            new Thread(() -> {
+                try {
+                    scanCidr(cidr);
+                } finally {
+                    scanRunning.set(false);
+                }
+            }, "netsora-scan").start();
         }
     }
 
@@ -246,7 +258,7 @@ public class MainActivity extends Activity {
         final AtomicInteger completed = new AtomicInteger(0);
         int total = (int)(range[1] - range[0] + 1);
         final CountDownLatch latch = new CountDownLatch(total);
-        ExecutorService pool = Executors.newFixedThreadPool(96);
+        ExecutorService pool = Executors.newFixedThreadPool(48);
         for (long host = range[0]; host <= range[1]; host++) {
             final String ip = longToIp(host);
             pool.execute(() -> {
