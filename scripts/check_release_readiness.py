@@ -27,7 +27,7 @@ notes = read("docs/RELEASE_NOTES_0.5.8.md")
 checks = [
     ("01 Agent release version", 'VERSION = "0.5.10"' in agent),
     ("02 Android version name", "versionName '0.5.10'" in gradle),
-    ("03 Android version code", "versionCode 16" in gradle),
+    ("03 Android version code", "versionCode 17" in gradle),
     ("04 PWA release version", manifest.get("version") == "0.5.10"),
     ("05 Android application id", "applicationId 'com.netsora.ai'" in gradle),
     ("06 Android minimum API", "minSdk 23" in gradle),
