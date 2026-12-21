@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fifty release-readiness contracts for NETSORA AI 0.5.9.
+"""Fifty release-readiness contracts for NETSORA AI 0.5.10.
 
 These are static guardrails, not a substitute for physical-device or field testing.
 """
@@ -25,10 +25,10 @@ play = read("docs/GOOGLE_PLAY_RELEASE.md")
 notes = read("docs/RELEASE_NOTES_0.5.8.md")
 
 checks = [
-    ("01 Agent release version", 'VERSION = "0.5.9"' in agent),
-    ("02 Android version name", "versionName '0.5.9'" in gradle),
+    ("01 Agent release version", 'VERSION = "0.5.10"' in agent),
+    ("02 Android version name", "versionName '0.5.10'" in gradle),
     ("03 Android version code", "versionCode 16" in gradle),
-    ("04 PWA release version", manifest.get("version") == "0.5.9"),
+    ("04 PWA release version", manifest.get("version") == "0.5.10"),
     ("05 Android application id", "applicationId 'com.netsora.ai'" in gradle),
     ("06 Android minimum API", "minSdk 23" in gradle),
     ("07 Android target API", "targetSdk 36" in gradle),
@@ -74,7 +74,7 @@ checks = [
     ("47 Dashboard retains state-transition history", "عاد الجهاز للاستجابة" in dashboard),
     ("48 Android blocks cleartext traffic", 'android:usesCleartextTraffic="false"' in android_manifest),
     ("49 CI runs Agent and dashboard gates", "agent-tests:" in workflow and "dashboard-check:" in workflow),
-    ("50 Google Play checklist matches 0.5.9", "0.5.9" in play and "versionCode 16" in play),
+    ("50 Google Play checklist matches 0.5.10", "0.5.10" in play and "versionCode 16" in play),
 ]
 
 failed = [name for name, passed in checks if not passed]
