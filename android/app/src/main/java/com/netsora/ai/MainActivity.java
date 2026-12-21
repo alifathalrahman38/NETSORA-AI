@@ -266,7 +266,7 @@ public class MainActivity extends Activity {
                 try {
                     JSONArray open = new JSONArray();
                     boolean alive = false;
-                    try { alive = InetAddress.getByName(ip).isReachable(250); } catch (Exception ignored) {}
+                    try { alive = InetAddress.getByName(ip).isReachable(200); } catch (Exception ignored) {}
                     for (int port : PORTS) {
                         try (Socket socket = new Socket()) {
                             socket.connect(new InetSocketAddress(ip, port), 120);
@@ -378,8 +378,10 @@ public class MainActivity extends Activity {
             }
         }
         JSONObject result = new JSONObject();
+        long scanDurationMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - scanStartedNanos);
         try {
             result.put("devices", devices);
+            result.put("scan_duration_ms", scanDurationMs);
             result.put("scanned", completed.get());
             result.put("scan_total", total);
             result.put("scan_duration_ms", android.os.SystemClock.elapsedRealtime() - scanStartedAt);
