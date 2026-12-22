@@ -33,6 +33,16 @@ class LargeScaleDiscoverySafetyTests(unittest.TestCase):
         self.assertEqual(units, ["10.29.0.7/32"])
         self.assertEqual(total, 1)
 
+    def test_counts_actual_hosts_after_splitting_wide_ranges_into_slash_21_units(self):
+        units, total = _validate_scope(["10.64.0.0/20"])
+        self.assertEqual(len(units), 2)
+        self.assertEqual(total, 4092)
+
+    def test_counts_slash_21_and_point_to_point_host_ranges(self):
+        self.assertEqual(_validate_scope(["10.65.0.0/21"])[1], 2046)
+        self.assertEqual(_validate_scope(["10.65.0.0/31"])[1], 2)
+        self.assertEqual(_validate_scope(["10.65.0.1/32"])[1], 1)
+
     def test_rejects_empty_and_excessive_scope_lists(self):
         with self.assertRaises(ValueError):
             _validate_scope([])
