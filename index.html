@@ -467,6 +467,12 @@ body{background:radial-gradient(ellipse at 52% -20%,#164c83 0,transparent 48%),l
 <div class="panel" style="margin-top:16px"><h3>SNMPv3 — سويتشات ونقاط الوصول</h3><p class="hint">استخدم SNMPv3 authPriv مع مستخدم مخصص للقراءة فقط. يتطلب تثبيت الاعتمادية الاختيارية pysnmp على كمبيوتر Agent.</p>
 <div class="formgrid"><div><label for="snmpHost">IP الجهاز</label><input class="field" id="snmpHost" placeholder="10.29.0.10" dir="ltr"></div><div><label for="snmpUser">اسم مستخدم SNMPv3</label><input class="field" id="snmpUser" autocomplete="off"></div><div><label for="snmpAuth">مفتاح المصادقة (SHA)</label><input class="field" id="snmpAuth" type="password" autocomplete="new-password"></div><div><label for="snmpPriv">مفتاح التشفير (AES)</label><input class="field" id="snmpPriv" type="password" autocomplete="new-password"></div></div>
 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn primary" id="scanSnmp">فحص SNMPv3</button><span class="tag">UDP/161 · authPriv</span></div><div class="log" id="snmpLog">يتطلب تفعيل SNMPv3 على الجهاز والسماح بالوصول من عنوان Agent.</div><div id="snmpInfo" class="stack" style="margin-top:10px"></div></div>
+<div class="panel" style="margin-top:16px"><h3>أدوات الشبكة: Speed Test وPing والبصمة</h3><p class="hint">تعمل هذه الأدوات عبر NETSORA Local Agent على كمبيوتر داخل الشبكة. لا تُجرى أي تغييرات على الأجهزة.</p>
+<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" id="runSpeedTest">قياس سرعة الإنترنت</button><span class="tag">Cloudflare · تنزيل ورفع</span></div><div class="log" id="speedTestLog">اضغط لقياس سرعة اتصال الكمبيوتر الذي يشغّل Agent.</div>
+<hr style="border-color:#24445f;margin:16px 0">
+<div class="formgrid"><div><label for="pingTarget">عنوان IP لاختبار Ping</label><input class="field" id="pingTarget" placeholder="10.29.0.1" dir="ltr"></div><div><label for="pingCount">عدد المحاولات</label><select class="field" id="pingCount"><option value="4">4 محاولات</option><option value="1">محاولة واحدة</option><option value="5">5 محاولات</option><option value="10">10 محاولات</option></select></div></div><button class="btn primary" id="runDetailedPing" style="margin-top:10px">ابدأ Ping</button><div class="log" id="pingResult">أدخل IP خاصاً داخل شبكتك.</div>
+<hr style="border-color:#24445f;margin:16px 0">
+<button class="btn primary" id="detectAttendance">اكتشاف أجهزة البصمة والحضور</button><div class="log" id="attendanceResult">سيتم تحليل الأجهزة المكتشفة أو المسجلة، والبحث عن مؤشرات مثل TCP/4370 وأسماء الشركات. المنفذ وحده لا يثبت الشركة أو الموديل.</div><div id="attendanceList" class="stack" style="margin-top:10px"></div></div>
 <div class="notice">محرك الكمبيوتر المحلي يدعم حتى /21 (2046 عنواناً). فحص APK المدمج ما زال محدوداً بـ /24 في هذه المرحلة. للفحص الحقيقي يجب تشغيل Agent داخل شبكة المدرسة أو جهاز مخصص للفحص، وعلى شبكة تملكها أو لديك تصريح بإدارتها. لا نفتح منافذ الإدارة على الإنترنت.</div></div></section>
 <section id="diagnostics" class="hidden"><div class="panel"><h3>التشخيص الموحد</h3><p class="hint">طبقة التشخيص ستجمع المؤشرات من SNMP وواجهات API وSSH/WinRM حسب نوع الجهاز والشركة، وتوحّدها في شاشة واحدة. لا يتم تنفيذ تغييرات إعدادات دون موافقتك.</p><button class="btn primary" id="runCheck">فحص جاهزية الواجهة</button><div class="log" id="diagLog">لا توجد جلسة Agent نشطة.</div><div id="checkList" class="stack" style="margin-top:12px"></div></div></section>
 <section id="security" class="hidden"><div class="panel"><h3>المعمارية والاتصال الآمن</h3><div class="notice">GitHub Pages يعرض الواجهة فقط. لا يستطيع بمفرده الوصول إلى أجهزة المدرسة خلف NAT أو الجدار الناري. الاتصال الفعلي يحتاج Agent محلياً وقناة مشفرة صادرة من المدرسة.</div><div class="stack">
@@ -858,6 +864,36 @@ async function runAdapter({button,host,user,passwordFields,credentialKeys,path,l
 }
 document.getElementById('connectUnifi').addEventListener('click',()=>runAdapter({button:'connectUnifi',host:'unifiHost',user:'unifiUser',passwordFields:['unifiPassword'],credentialKeys:['password'],path:'/unifi/inventory',log:'unifiLog',box:'unifiInfo',extra:()=>({site:document.getElementById('unifiSite').value.trim()||'default'})}));
 document.getElementById('scanSnmp').addEventListener('click',()=>runAdapter({button:'scanSnmp',host:'snmpHost',user:'snmpUser',passwordFields:['snmpAuth','snmpPriv'],credentialKeys:['auth_key','priv_key'],path:'/snmpv3/inventory',log:'snmpLog',box:'snmpInfo',extra:()=>({auth_protocol:'SHA',priv_protocol:'AES',port:161})}));
+
+document.getElementById('runSpeedTest').addEventListener('click',async()=>{
+ const btn=document.getElementById('runSpeedTest'),log=document.getElementById('speedTestLog');
+ btn.disabled=true;log.textContent='جارٍ قياس زمن الاستجابة والتنزيل والرفع...';
+ try{const r=await agentRequest('/speedtest',{method:'POST',timeoutMs:70000,body:'{}'});
+  log.textContent='التنزيل: '+r.download_mbps+' Mbps · الرفع: '+r.upload_mbps+' Mbps · الاستجابة: '+r.latency_ms+' ms · الخادم: '+r.server+'. '+r.note;
+ }catch(e){log.textContent='تعذر اختبار السرعة: '+e.message+'. تأكد من تشغيل Agent واتصال الكمبيوتر بالإنترنت.'}
+ finally{btn.disabled=false}
+});
+document.getElementById('runDetailedPing').addEventListener('click',async()=>{
+ const btn=document.getElementById('runDetailedPing'),log=document.getElementById('pingResult');
+ const ip=document.getElementById('pingTarget').value.trim(),count=Number(document.getElementById('pingCount').value);
+ btn.disabled=true;log.textContent='جارٍ إرسال حزم ICMP...';
+ try{const r=await agentRequest('/ping',{method:'POST',timeoutMs:25000,body:JSON.stringify({ip,count})});
+  log.textContent=r.ip+' · '+r.status+' · المرسل '+r.sent+' · المستلم '+r.received+' · الفقد '+r.packet_loss_percent+'% · المتوسط '+(r.avg_ms===null?'—':r.avg_ms+' ms')+' · أقل '+(r.min_ms===null?'—':r.min_ms+' ms')+' · أعلى '+(r.max_ms===null?'—':r.max_ms+' ms')+'. '+r.note;
+ }catch(e){log.textContent='فشل Ping: '+e.message}
+ finally{btn.disabled=false}
+});
+document.getElementById('detectAttendance').addEventListener('click',async()=>{
+ const btn=document.getElementById('detectAttendance'),log=document.getElementById('attendanceResult'),box=document.getElementById('attendanceList');
+ const ips=[...new Set([...lastDiscovered,...getAssets()].map(x=>x.ip||x.host).filter(x=>/^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(x||'')))].slice(0,100);
+ if(!ips.length){log.textContent='نفّذ فحص الشبكة أولاً أو أضف عناوين الأجهزة إلى سجل الأصول.';return}
+ btn.disabled=true;box.innerHTML='';log.textContent='جارٍ فحص '+ips.length+' جهازاً بحثاً عن مؤشرات أجهزة الحضور...';
+ try{const r=await agentRequest('/attendance/detect',{method:'POST',timeoutMs:90000,body:JSON.stringify({ips})});
+  log.textContent='اكتمل الفحص: '+r.count+' جهاز حضور/بصمة محتمل. لم يتم تأكيد موديل محدد تلقائياً.';
+  (r.devices||[]).forEach(d=>{const row=document.createElement('div');row.className='device';const name=document.createElement('b');name.textContent=d.hostname||'جهاز حضور محتمل';const detail=document.createElement('div');detail.className='device-meta';detail.textContent='IP '+d.ip+' · MAC '+(d.mac||'غير متاح')+' · الشركة '+d.vendor_hint+' · الموديل غير مؤكد · الثقة '+Math.round(d.confidence*100)+'% · '+d.evidence.join('، ');row.append(name,detail);box.append(row)});
+  if(!r.count)box.textContent='لم تظهر مؤشرات كافية. قد تكون أجهزة البصمة مخفية خلف VLAN أو تستخدم منافذ/بروتوكولات مختلفة.';
+ }catch(e){log.textContent='تعذر فحص أجهزة البصمة: '+e.message}
+ finally{btn.disabled=false}
+});
 document.getElementById('importDiscovered').addEventListener('click',async()=>{if(!lastDiscovered.length){document.getElementById('discoveryLog').textContent='لا توجد أجهزة مكتشفة لإضافتها.';return}mergeAssets(lastDiscovered.map(d=>({name:d.hostname||d.type||'جهاز مكتشف',host:d.ip||'',mac:d.mac||'',vendor:d.vendor||'غير معروف',type:d.type||'غير محدد',protocol:'اكتشاف تلقائي',site:'غير محدد',confidence:d.confidence||0,evidence:d.evidence||[],open_ports:d.open_ports||[],source:'NETSORA Agent',kind:'اكتشاف محلي'})));try{const unified=await syncUnifiedInventory('local_discovery',lastDiscovered);document.getElementById('discoveryLog').textContent='تم دمج نتائج الاكتشاف: '+unified.count+' جهازاً موحداً من '+unified.source_count+' مصدر.'}catch(e){document.getElementById('discoveryLog').textContent='تم حفظ نتائج الاكتشاف محلياً، لكن تعذر الوصول إلى خدمة الدمج: '+e.message}});
 document.getElementById('runCheck').addEventListener('click',async()=>{
  const log=document.getElementById('diagLog'),box=document.getElementById('checkList'),btn=document.getElementById('runCheck');
