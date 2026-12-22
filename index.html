@@ -863,7 +863,11 @@ document.getElementById('mgmtPreviewBtn').addEventListener('click',async()=>{
   const login=await getRouterCredentialsForManagement(),action=document.getElementById('mgmtAction').value;
   const params=action==='routeros.identity.rename'?{name:document.getElementById('mgmtNewName').value.trim()}:{interface:document.getElementById('mgmtInterface').value.trim(),comment:document.getElementById('mgmtComment').value.trim()};
   button.disabled=true;log.textContent='جارٍ التحقق من القيمة الحالية وإعداد معاينة فقط...';
-  const proposal=await agentRequest('/management/propose',{method:'POST',timeoutMs:20000,body:JSON.stringify({...login,action,params})});
+  let proposal;
+  if(window.NetsoraNative&&typeof NetsoraNative.routerosManagementPreview==='function'){
+   const raw=NetsoraNative.routerosManagementPreview(login.host,login.username,login.password,action,params.name||'',params.interface||'',params.comment||'');proposal=JSON.parse(raw);
+  }else{proposal=await agentRequest('/management/propose',{method:'POST',timeoutMs:20000,body:JSON.stringify({...login,action,params})})}
+  if(proposal.error)throw new Error(proposal.error);
   activeManagementProposalId=proposal.proposal_id;
   const card=document.createElement('div');card.className='device';card.style.display='block';
   const title=document.createElement('b');title.textContent=proposal.title+' · '+proposal.target;card.append(title);
@@ -874,7 +878,11 @@ document.getElementById('mgmtPreviewBtn').addEventListener('click',async()=>{
    approve.disabled=true;
    try{
     const freshLogin=await getRouterCredentialsForManagement();
-    const result=await agentRequest('/management/execute',{method:'POST',timeoutMs:30000,body:JSON.stringify({proposal_id:activeManagementProposalId,...freshLogin})});
+    let result;
+    if(window.NetsoraNative&&typeof NetsoraNative.routerosManagementExecute==='function'){
+     result=JSON.parse(NetsoraNative.routerosManagementExecute(activeManagementProposalId,freshLogin.host,freshLogin.username,freshLogin.password));
+    }else{result=await agentRequest('/management/execute',{method:'POST',timeoutMs:30000,body:JSON.stringify({proposal_id:activeManagementProposalId,...freshLogin})})}
+    if(result.error)throw new Error(result.error);
     activeManagementProposalId='';document.getElementById('routerPassword').value='';
     log.textContent=result.verified?'تم تنفيذ التغيير والتحقق منه بقراءة الراوتر. أعد قراءة معلومات الراوتر لتحديث اللوحة.':'لم يتم تأكيد نجاح التغيير؛ راجع حالة الراوتر.';
     approve.textContent='تم التنفيذ والتحقق';approve.disabled=true;
