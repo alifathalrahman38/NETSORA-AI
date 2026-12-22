@@ -40,6 +40,15 @@ import java.net.InetSocketAddress;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.Socket;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.io.IOException;
+import javax.net.ssl.SSLSocket;
+import javax.net.ssl.SSLSocketFactory;
+import javax.net.ssl.HttpsURLConnection;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
 import java.net.UnknownHostException;
 import java.util.Enumeration;
 import java.util.HashMap;
@@ -106,6 +115,285 @@ public class MainActivity extends Activity {
     }
 
     private class NativeBridge {
+
+        private class RouterProposal {
+            String id, host, username, action, interfaceId, interfaceName;
+            String beforeValue, afterValue;
+            long expiresAt;
+        }
+        private final Map<String, RouterProposal> routerProposals = new HashMap<>();
+
+        private boolean safeManagementText(String value, int max) {
+            if (value == null) return false;
+            String clean = value.trim();
+            if (clean.isEmpty() || clean.length() > max) return false;
+            for (int i = 0; i < clean.length(); i++) {
+                char ch = clean.charAt(i);
+                if (Character.isISOControl(ch)) return false;
+            }
+            return true;
+        }
+
+        private byte[] routerLength(int n) throws IOException {
+            if (n < 0) throw new IOException("Invalid RouterOS API word length.");
+            if (n < 0x80) return new byte[]{(byte)n};
+            if (n < 0x4000) return new byte[]{(byte)((n >> 8) | 0x80), (byte)n};
+            if (n < 0x200000) return new byte[]{(byte)((n >> 16) | 0xC0), (byte)(n >> 8), (byte)n};
+            if (n < 0x10000000) return new byte[]{(byte)((n >> 24) | 0xE0), (byte)(n >> 16), (byte)(n >> 8), (byte)n};
+            return new byte[]{(byte)0xF0, (byte)(n >> 24), (byte)(n >> 16), (byte)(n >> 8), (byte)n};
+        }
+
+        private void writeRouterSentence(SSLSocket socket, List<String> words) throws Exception {
+            OutputStream out = socket.getOutputStream();
+            for (String word : words) {
+                byte[] raw = word.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                out.write(routerLength(raw.length));
+                out.write(raw);
+            }
+            out.write(0);
+            out.flush();
+        }
+
+        private int readRouterLength(InputStream in) throws Exception {
+            int first = in.read();
+            if (first < 0) throw new IOException("Router closed the API-SSL connection.");
+            if (first < 0x80) return first;
+            if (first < 0xC0) return ((first & 0x3F) << 8) | readRouterExact(in, 1)[0] & 0xFF;
+            if (first < 0xE0) return ((first & 0x1F) << 16) | ((readRouterExact(in, 2)[0] & 0xFF) << 8)
+                    | (readRouterExactLast(in, 1) & 0xFF);
+            if (first < 0xF0) {
+                byte[] rest = readRouterExact(in, 3);
+                return ((first & 0x0F) << 24) | ((rest[0] & 0xFF) << 16)
+                        | ((rest[1] & 0xFF) << 8) | (rest[2] & 0xFF);
+            }
+            byte[] rest = readRouterExact(in, 4);
+            return ((rest[0] & 0xFF) << 24) | ((rest[1] & 0xFF) << 16)
+                    | ((rest[2] & 0xFF) << 8) | (rest[3] & 0xFF);
+        }
+
+        private byte[] readRouterExact(InputStream in, int count) throws Exception {
+            byte[] data = new byte[count];
+            int offset = 0;
+            while (offset < count) {
+                int n = in.read(data, offset, count - offset);
+                if (n < 0) throw new IOException("Incomplete RouterOS API response.");
+                offset += n;
+            }
+            return data;
+        }
+
+        private int readRouterExactLast(InputStream in, int count) throws Exception {
+            byte[] data = readRouterExact(in, count);
+            return data[count - 1] & 0xFF;
+        }
+
+        private List<String> readRouterSentence(SSLSocket socket) throws Exception {
+            List<String> words = new ArrayList<>();
+            InputStream in = socket.getInputStream();
+            while (true) {
+                int size = readRouterLength(in);
+                if (size == 0) return words;
+                if (size > 1024 * 1024) throw new IOException("RouterOS API word exceeds the size limit.");
+                words.add(new String(readRouterExact(in, size), java.nio.charset.StandardCharsets.UTF_8));
+            }
+        }
+
+        private List<Map<String, String>> readRouterReply(SSLSocket socket) throws Exception {
+            List<Map<String, String>> rows = new ArrayList<>();
+            while (true) {
+                List<String> words = readRouterSentence(socket);
+                if (words.isEmpty()) continue;
+                String type = words.get(0);
+                if ("!re".equals(type)) {
+                    Map<String, String> row = new HashMap<>();
+                    for (int i = 1; i < words.size(); i++) {
+                        String word = words.get(i);
+                        if (word.startsWith("=")) {
+                            int split = word.indexOf('=', 1);
+                            if (split > 1) row.put(word.substring(1, split), word.substring(split + 1));
+                        }
+                    }
+                    rows.add(row);
+                } else if ("!trap".equals(type) || "!fatal".equals(type)) {
+                    throw new IOException("RouterOS rejected the requested API operation.");
+                } else if ("!done".equals(type)) {
+                    return rows;
+                }
+            }
+        }
+
+        private SSLSocket connectRouterApiSsl(String host, String username, String password) throws Exception {
+            if (!isPrivateIPv4(host)) throw new IllegalArgumentException("أدخل عنوان IPv4 خاصاً للراوتر.");
+            if (username == null || username.trim().isEmpty() || password == null || password.isEmpty())
+                throw new IllegalArgumentException("اسم المستخدم وكلمة المرور مطلوبان.");
+            SSLSocket socket = (SSLSocket)((SSLSocketFactory)SSLSocketFactory.getDefault()).createSocket();
+            boolean ready = false;
+            try {
+                socket.connect(new InetSocketAddress(host, 8729), 7000);
+                socket.setSoTimeout(7000);
+                socket.startHandshake();
+                if (!HttpsURLConnection.getDefaultHostnameVerifier().verify(host, socket.getSession()))
+                    throw new IOException("شهادة API-SSL غير موثوقة لهذا العنوان. لا يتم تجاوز التحقق من الشهادة.");
+                List<String> login = new ArrayList<>();
+                login.add("/login"); login.add("=name=" + username); login.add("=password=" + password);
+                writeRouterSentence(socket, login);
+                readRouterReply(socket);
+                ready = true;
+                return socket;
+            } finally {
+                if (!ready) try { socket.close(); } catch (Exception ignored) {}
+            }
+        }
+
+        private List<Map<String, String>> routerRead(SSLSocket socket, String command) throws Exception {
+            writeRouterSentence(socket, java.util.Collections.singletonList(command));
+            return readRouterReply(socket);
+        }
+
+        private void routerSetIdentity(SSLSocket socket, String name) throws Exception {
+            List<String> words = new ArrayList<>();
+            words.add("/system/identity/set"); words.add("=name=" + name);
+            writeRouterSentence(socket, words); readRouterReply(socket);
+        }
+
+        private void routerSetInterfaceComment(SSLSocket socket, String id, String comment) throws Exception {
+            List<String> words = new ArrayList<>();
+            words.add("/interface/set"); words.add("=.id=" + id); words.add("=comment=" + comment);
+            writeRouterSentence(socket, words); readRouterReply(socket);
+        }
+
+        private String managementError(String message) {
+            JSONObject out = new JSONObject();
+            try { out.put("error", message); } catch (Exception ignored) {}
+            return out.toString();
+        }
+
+        @JavascriptInterface public String routerosManagementPreview(String host, String username,
+                String password, String action, String name, String iface, String comment) {
+            try {
+                boolean rename = "routeros.identity.rename".equals(action);
+                boolean setComment = "routeros.interface.set_comment".equals(action);
+                if (!rename && !setComment) return managementError("هذا الإجراء غير متاح لهذا الموصل.");
+                String desired = rename ? name : comment;
+                if (!safeManagementText(desired, rename ? 64 : 255)
+                        || (setComment && !safeManagementText(iface, 128)))
+                    return managementError("القيمة الجديدة أو اسم الواجهة غير صالح.");
+                String before = "", interfaceId = "";
+                try (SSLSocket socket = connectRouterApiSsl(host, username, password)) {
+                    if (rename) {
+                        List<Map<String, String>> rows = routerRead(socket, "/system/identity/print");
+                        if (rows.isEmpty()) throw new IOException("تعذر قراءة هوية الراوتر.");
+                        before = rows.get(0).getOrDefault("name", "");
+                    } else {
+                        List<Map<String, String>> rows = routerRead(socket, "/interface/print");
+                        Map<String, String> found = null;
+                        for (Map<String, String> row : rows) if (iface.equals(row.get("name"))) {
+                            if (found != null) throw new IOException("اسم الواجهة غير فريد.");
+                            found = row;
+                        }
+                        if (found == null || found.get(".id") == null)
+                            throw new IOException("لم يتم العثور على الواجهة المحددة بدقة.");
+                        interfaceId = found.get(".id");
+                        before = found.getOrDefault("comment", "");
+                    }
+                }
+                if (before.equals(desired)) return managementError("القيمة الحالية مطابقة للقيمة الجديدة.");
+                RouterProposal proposal = new RouterProposal();
+                proposal.id = UUID.randomUUID().toString().replace("-", "");
+                proposal.host = host; proposal.username = username; proposal.action = action;
+                proposal.interfaceId = interfaceId; proposal.interfaceName = setComment ? iface : "";
+                proposal.beforeValue = before; proposal.afterValue = desired;
+                proposal.expiresAt = android.os.SystemClock.elapsedRealtime() + 180000L;
+                synchronized (routerProposals) {
+                    java.util.Iterator<Map.Entry<String, RouterProposal>> it = routerProposals.entrySet().iterator();
+                    while (it.hasNext()) if (it.next().getValue().expiresAt <= android.os.SystemClock.elapsedRealtime()) it.remove();
+                    if (routerProposals.size() >= 128) routerProposals.clear();
+                    routerProposals.put(proposal.id, proposal);
+                }
+                JSONObject out = new JSONObject();
+                out.put("proposal_id", proposal.id); out.put("adapter", "Android RouterOS API-SSL");
+                out.put("target", host); out.put("action", action);
+                out.put("title", rename ? "تغيير اسم الراوتر" : "تعديل وصف الواجهة");
+                out.put("risk", "low");
+                out.put("description", rename
+                        ? "تغيير اسم الهوية الظاهر في RouterOS فقط؛ لا يغيّر التوجيه أو المنافذ."
+                        : "تغيير حقل التعليق للواجهة المحددة فقط؛ لا يغيّر حالة المنفذ أو حركته.");
+                JSONObject change = new JSONObject(); change.put("field", rename ? "name" : "comment");
+                change.put("before", before); change.put("after", desired); out.put("change", change);
+                JSONObject rollback = new JSONObject(); rollback.put("available", true); rollback.put("value", before); out.put("rollback", rollback);
+                out.put("approval_required", true); out.put("expires_in_seconds", 180);
+                out.put("note", "لم يتم تنفيذ أي تغيير. هذه معاينة فقط؛ التنفيذ يحتاج موافقتك الصريحة.");
+                return out.toString();
+            } catch (Exception e) {
+                return managementError("تعذر إعداد المعاينة. تحقق من اتصال API-SSL، وصلاحية القراءة، وثقة شهادة الراوتر.");
+            }
+        }
+
+        @JavascriptInterface public String routerosManagementExecute(String proposalId, String host,
+                String username, String password) {
+            RouterProposal proposal;
+            synchronized (routerProposals) {
+                proposal = routerProposals.get(proposalId);
+                if (proposal == null || proposal.expiresAt <= android.os.SystemClock.elapsedRealtime()) {
+                    routerProposals.remove(proposalId);
+                    return managementError("انتهت الموافقة أو استُخدمت سابقاً. أعد إنشاء المعاينة.");
+                }
+                if (!proposal.host.equals(host) || !proposal.username.equals(username))
+                    return managementError("الموافقة مرتبطة بالراوتر وحساب المستخدم الأصلي.");
+                routerProposals.remove(proposalId);
+            }
+            boolean rename = "routeros.identity.rename".equals(proposal.action);
+            String expectedField = rename ? "name" : "comment";
+            try {
+                try (SSLSocket socket = connectRouterApiSsl(host, username, password)) {
+                    String current;
+                    if (rename) {
+                        List<Map<String, String>> rows = routerRead(socket, "/system/identity/print");
+                        current = rows.isEmpty() ? "" : rows.get(0).getOrDefault("name", "");
+                    } else {
+                        List<Map<String, String>> rows = routerRead(socket, "/interface/print");
+                        current = null;
+                        for (Map<String, String> row : rows) if (proposal.interfaceId.equals(row.get(".id"))) {
+                            current = row.getOrDefault("comment", ""); break;
+                        }
+                        if (current == null) throw new IOException("الواجهة المحددة لم تعد موجودة.");
+                    }
+                    if (!proposal.beforeValue.equals(current))
+                        return managementError("تغيّرت بيانات الراوتر منذ المعاينة. لم يتم تنفيذ التغيير؛ أنشئ معاينة جديدة.");
+                    if (rename) routerSetIdentity(socket, proposal.afterValue);
+                    else routerSetInterfaceComment(socket, proposal.interfaceId, proposal.afterValue);
+                }
+                String after;
+                try (SSLSocket verify = connectRouterApiSsl(host, username, password)) {
+                    if (rename) {
+                        List<Map<String, String>> rows = routerRead(verify, "/system/identity/print");
+                        after = rows.isEmpty() ? "" : rows.get(0).getOrDefault(expectedField, "");
+                    } else {
+                        List<Map<String, String>> rows = routerRead(verify, "/interface/print");
+                        after = null;
+                        for (Map<String, String> row : rows) if (proposal.interfaceId.equals(row.get(".id"))) {
+                            after = row.getOrDefault(expectedField, ""); break;
+                        }
+                    }
+                }
+                if (proposal.afterValue.equals(after)) {
+                    JSONObject out = new JSONObject(); out.put("executed", true); out.put("verified", true);
+                    out.put("target", host); out.put("action", proposal.action);
+                    out.put("before", proposal.beforeValue); out.put("after", after);
+                    out.put("rollback_available", true);
+                    out.put("note", "تم التنفيذ والتحقق بقراءة القيمة الجديدة من الراوتر.");
+                    return out.toString();
+                }
+                boolean restored = false;
+                try (SSLSocket rollback = connectRouterApiSsl(host, username, password)) {
+                    if (rename) routerSetIdentity(rollback, proposal.beforeValue);
+                    else routerSetInterfaceComment(rollback, proposal.interfaceId, proposal.beforeValue);
+                } catch (Exception ignored) {}
+                return managementError("لم يتم تأكيد التغيير. جرت محاولة التراجع؛ افحص القيمة الحالية يدوياً قبل أي محاولة أخرى.");
+            } catch (Exception e) {
+                return managementError("تعذر التنفيذ أو التحقق. تحقق من صلاحية الكتابة والاتصال؛ لا تفترض نجاح التغيير.");
+            }
+        }
 
         // Credential vault: AES-256-GCM with a non-exportable Android Keystore key.
         // Values are encrypted before SharedPreferences; no plaintext is persisted.
