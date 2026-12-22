@@ -16,7 +16,7 @@ This Python service is the trusted-LAN bridge used by the NETSORA AI dashboard. 
 - Provides attendance/biometric device candidate detection through `POST /attendance/detect` for up to 100 private IPv4 targets. It uses hostnames and service evidence such as TCP/4370; it never invents an exact model and reports the vendor/model as unconfirmed without stronger device evidence.
 - Provides read-only RouterOS API-SSL inventory through `POST /routeros/inventory`, targeting private IPv4 addresses on TCP/8729. The adapter allowlists print-only commands and supports RouterOS 6.49 and 7. It combines ARP and DHCP leases with RouterOS neighbor discovery (MNDP/LLDP) and bridge forwarding-table observations to enrich device identity and switch-port/VLAN hints where the router exposes them.
 - Provides read-only UniFi OS/UDM inventory through `POST /unifi/inventory`, using verified HTTPS.
-- Provides read-only SNMPv3 authPriv inventory through `POST /snmpv3/inventory`, using the optional PySNMP 7 dependency and bounded IF-MIB interface reads. SNMP sysDescr/sysName and enterprise identities are used only as evidence; opaque OIDs are not converted into invented vendor/model values. Standard interface-table OIDs are grouped into readable port records (name, type, MTU, speed, MAC, administrative/operational state, and octet counters); an enterprise OID is never mislabeled as a hardware model.
+- Provides read-only SNMPv3 authPriv and SNMPv2c inventory through `POST /snmpv3/inventory` and `POST /snmpv2c/inventory`, using the optional PySNMP 7 dependency and bounded IF-MIB interface reads. SNMPv3 is preferred; SNMPv2c should be limited to trusted management LANs with a dedicated read-only community. SNMP sysDescr/sysName and enterprise identities are used only as evidence; opaque OIDs are not converted into invented vendor/model values. Standard interface-table OIDs are grouped into readable port records (name, type, MTU, speed, MAC, administrative/operational state, and octet counters); an enterprise OID is never mislabeled as a hardware model.
 - Provides a canonical cross-source registry through `POST /inventory/merge`. Submit observations grouped under source names (for example `routeros`, `unifi`, `snmpv3`, `local_discovery`); it deduplicates by normalized MAC first and private IPv4 second, retains source records, and reports conflicting identity fields for review. It does not itself connect to those adapters.
 - Checks request Host headers and browser Origin headers as additional local-service protections.
 - Reports Agent uptime and explicit discovery/monitoring limits through `/health` and `/capabilities`.
@@ -61,7 +61,8 @@ python -m pip install -r requirements-snmpv3.txt
 - `POST /attendance/detect` — candidate attendance/biometric device scan; JSON body: `{"ips":["10.0.0.10"]}` (1–100 private IPv4 targets). Exact vendor/model is not guaranteed.
 - `POST /routeros/inventory` — read-only RouterOS inventory; request includes `host`, `username`, `password`, and optional `port` (default 8729).
 - `POST /unifi/inventory` — read-only UniFi inventory; request includes `host`, `username`, `password`, and optional `site`.
-- `POST /snmpv3/inventory` — read-only SNMPv3 inventory;
+- `POST /snmpv3/inventory` — read-only SNMPv3 authPriv inventory;
+- `POST /snmpv2c/inventory` — read-only SNMPv2c inventory; JSON body: `{"host":"10.0.0.2","community":"READ_ONLY_COMMUNITY"}`. Prefer SNMPv3 because v2c community strings are not encrypted in transit.
 - `POST /inventory/merge` — merge previously collected adapter observations into one canonical device list; JSON body: `{"sources":{"routeros":[...],"snmpv3":[...],"local_discovery":[...]}}` (up to 12 sources and 2,048 rows per source); requires `host`, `username`, `auth_key`, and `priv_key`, with optional protocol and port fields.
 
 Credentials are request-scoped and are not intentionally written to disk or returned in API responses. Do not put real credentials in source control, chat, screenshots, shell history, or support tickets.
@@ -119,7 +120,7 @@ Each school/company can use a different mix of firewall/router, switching, Wi-Fi
 The Agent exposes an explicit adapter catalogue through `GET /capabilities`.
 The framework in `adapter_framework.py` separates:
 
-- **Implemented connectors**: RouterOS API-SSL, UniFi read-only API, generic SNMPv3 inventory, ONVIF discovery and SSDP discovery.
+- **Implemented connectors**: RouterOS API-SSL, UniFi read-only API, generic SNMPv3 and SNMPv2c inventory, ONVIF discovery and SSDP discovery.
 - **Vendor capability profiles**: manufacturer/category profiles that guide detection and future connector selection. A profile is not a working proprietary API connector.
 - **Normalized observations**: adapters can map their permitted fields into a source-tagged common record without inventing missing vendor, model, channel, or client data.
 
