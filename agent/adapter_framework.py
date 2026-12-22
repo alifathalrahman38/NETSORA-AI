@@ -80,11 +80,53 @@ class AdapterRegistry:
         return result
 
 
+CAPABILITY_STATES = (
+    "verified_available",
+    "available_with_permissions",
+    "unsupported_by_model_or_firmware",
+    "not_exposed",
+    "connector_not_implemented",
+    "not_tested",
+    "temporarily_unreachable",
+    "unknown",
+)
+
+
+def resolve_capability_state(
+    *,
+    connector_implemented: bool,
+    reachable: bool | None = None,
+    credentials_present: bool | None = None,
+    permission_granted: bool | None = None,
+    model_supported: bool | None = None,
+    observed: bool | None = None,
+) -> str:
+    """Resolve a conservative per-device capability state from explicit evidence."""
+    if not connector_implemented:
+        return "connector_not_implemented"
+    if reachable is False:
+        return "temporarily_unreachable"
+    if model_supported is False:
+        return "unsupported_by_model_or_firmware"
+    if credentials_present is False or permission_granted is False:
+        return "available_with_permissions"
+    if observed is True and reachable is True:
+        return "verified_available"
+    if observed is False and reachable is True:
+        return "not_exposed"
+    return "not_tested"
+
+
 def spec_payload(spec: AdapterSpec, *, callable: bool = False) -> dict:
+    # Catalogue status is not a claim that a physical device was tested.
+    state = "not_tested" if spec.implemented and callable else (
+        "connector_not_implemented" if not spec.implemented else "not_tested"
+    )
     return {
         "id": spec.adapter_id, "name": spec.display_name,
         "vendors": list(spec.vendors), "categories": list(spec.categories),
         "transports": list(spec.transports), "capabilities": list(spec.capabilities),
+        "capability_status": {name: state for name in spec.capabilities},
         "mode": spec.mode, "implemented": spec.implemented,
         "callable": bool(callable), "credential_fields": list(spec.credential_fields),
         "notes": spec.notes,
