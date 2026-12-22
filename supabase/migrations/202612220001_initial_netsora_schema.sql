@@ -74,7 +74,7 @@ create table public.devices (
   last_seen_at timestamptz not null default now(),
   metadata jsonb not null default '{}'::jsonb,
   foreign key (organization_id,site_id) references public.sites(organization_id,id) on delete cascade,
-  foreign key (organization_id,agent_id) references public.agents(organization_id,id) on delete set null
+  foreign key (organization_id,agent_id) references public.agents(organization_id,id) on delete set null (agent_id)
 );
 
 create unique index devices_org_site_mac_idx on public.devices(organization_id,site_id,mac_address)
@@ -95,7 +95,7 @@ create table public.telemetry (
   labels jsonb not null default '{}'::jsonb,
   foreign key (organization_id,site_id) references public.sites(organization_id,id) on delete cascade,
   foreign key (organization_id,agent_id) references public.agents(organization_id,id) on delete set null (agent_id),
-  foreign key (organization_id,device_id) references public.devices(organization_id,id) on delete set null
+  foreign key (organization_id,device_id) references public.devices(organization_id,id) on delete set null (device_id)
 );
 create index telemetry_org_site_metric_time_idx on public.telemetry(organization_id,site_id,metric,observed_at desc);
 create index telemetry_device_time_idx on public.telemetry(device_id,observed_at desc);
@@ -146,7 +146,7 @@ create table public.audit_log (
   outcome text not null default 'recorded',
   details jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default now(),
-  foreign key (organization_id,actor_agent_id) references public.agents(organization_id,id) on delete set null
+  foreign key (organization_id,actor_agent_id) references public.agents(organization_id,id) on delete set null (actor_agent_id)
 );
 create index audit_org_time_idx on public.audit_log(organization_id,created_at desc);
 
