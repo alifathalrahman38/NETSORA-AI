@@ -1131,4 +1131,4 @@ document.getElementById('importAssetsBtn').addEventListener('click',()=>document
  a.href=url;a.download='netsora-assets.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 });
 if(window.NetsoraNative){document.getElementById('appState').textContent='● تطبيق Android · اكتشاف Wi‑Fi تلقائي';if(document.getElementById('connectionState'))document.getElementById('connectionState').textContent='الفحص المحلي من الجوال — دون كمبيوتر';try{const detected=window.NetsoraNative.localNetworkCidr();if(detected){document.getElementById('scanRange').value=detected;document.getElementById('manualRangeWrap').classList.add('hidden')}}catch(e){}}renderAssets();renderHomeInsights();if('serviceWorker'in navigator&&location.protocol==='https:'){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}))}
-</script><script src="./assets/netsora-dashboard-completion.js"></script></body></html>
+</script><script src="./assets/netsora-dashboard-completion.js"></script><script src="./assets/netsora-ai-diagnostics.js"></script></body></html>
