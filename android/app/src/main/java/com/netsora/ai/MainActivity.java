@@ -512,7 +512,7 @@ public class MainActivity extends Activity {
                     String current;
                     if (rename) {
                         List<Map<String, String>> rows = routerRead(socket, "/system/identity/print");
-                        current = rows.isEmpty() ? "" : rows.get(0).getOrDefault("name", "");
+                        current = rows.isEmpty() ? "" : routerMapValue(rows.get(0), "name", "");
                     } else {
                         List<Map<String, String>> rows = routerRead(socket, "/interface/print");
                         current = null;
