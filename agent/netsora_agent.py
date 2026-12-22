@@ -8,6 +8,7 @@ from routeros import RouterOSClient, validate_router_host, validate_router_port
 from device_registry import merge_observations
 from unifi import UniFiClient, validate_controller_host
 from snmpv3 import SNMPv3Client, validate_snmp_target
+from snmpv2c import SNMPv2cClient
 from discovery_protocols import discover_multicast
 from adapter_framework import DEFAULT_REGISTRY
 from deployment_profiles import validate_profile
@@ -451,7 +452,7 @@ class Handler(BaseHTTPRequestHandler):
         origin = self.headers.get("Origin", "")
         if not validate_agent_origin(origin):
             return self.send_json(403, {"error": "A trusted NETSORA UI Origin is required."})
-        if self.path not in ("/discover", "/monitor", "/ping", "/speedtest", "/attendance/detect", "/routeros/inventory", "/unifi/inventory", "/snmpv3/inventory", "/inventory/merge", "/profiles/validate"):
+        if self.path not in ("/discover", "/monitor", "/ping", "/speedtest", "/attendance/detect", "/routeros/inventory", "/unifi/inventory", "/snmpv3/inventory", "/snmpv2c/inventory", "/inventory/merge", "/profiles/validate"):
             return self.send_json(404, {"error": "Not found"})
         try:
             raw_size = self.headers.get("Content-Length")
@@ -601,6 +602,28 @@ class Handler(BaseHTTPRequestHandler):
                     "devices": unifi_devices, "clients": unifi_clients,
                     "canonical_devices": canonical, "device_count": len(canonical),
                     "read_only": True, "transport": "verified HTTPS",
+                    "credential_storage": "none"})
+            if self.path == "/snmpv2c/inventory":
+                host = validate_snmp_target(str(data.get("host", "")), data.get("port", 161))
+                community = str(data.get("community", ""))
+                if not community:
+                    return self.send_json(400, {"error": "A read-only SNMP community is required."})
+                inventory = SNMPv2cClient(host, community, port=data.get("port", 161)).inventory()
+                ident = inventory.get("identity", {})
+                classified = inventory.get("classification", {})
+                snmp_rows = [{
+                    "ip": host, "hostname": ident.get("sysName", ""),
+                    "vendor": classified.get("vendor", ""),
+                    "model": classified.get("model", ""),
+                    "platform": ident.get("sysDescr", ""),
+                    "device_type": classified.get("device_type", "جهاز SNMP غير محدد"),
+                    "source": "SNMPv2c", "confidence": classified.get("confidence", 0.0),
+                    "evidence": classified.get("evidence") or ["SNMPv2c identity"]
+                }]
+                canonical = merge_observations({"snmpv2c": snmp_rows})
+                return self.send_json(200, {"inventory": inventory, "devices": snmp_rows,
+                    "canonical_devices": canonical, "device_count": len(canonical),
+                    "read_only": True, "transport": "SNMPv2c community",
                     "credential_storage": "none"})
             if self.path == "/snmpv3/inventory":
                 host = validate_snmp_target(str(data.get("host", "")), data.get("port", 161))
