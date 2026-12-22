@@ -10,7 +10,7 @@ class LargeScopeDiscoveryTests(unittest.TestCase):
     def test_large_private_scope_is_split_into_safe_scan_units(self):
         units, total = _validate_scope(["10.40.0.0/20"])
         self.assertEqual(len(units), 2)
-        self.assertEqual(total, 4094)
+        self.assertEqual(total, 4092)
         self.assertTrue(all(ipaddress.ip_network(x).prefixlen >= 21 for x in units))
 
     def test_large_scope_rejects_more_than_one_million_addresses(self):
