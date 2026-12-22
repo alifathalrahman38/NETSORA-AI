@@ -3,7 +3,7 @@
 Python 3.10+, standard library only. Binds to loopback; scans at most one /21.
 """
 from __future__ import annotations
-import concurrent.futures, importlib.util, ipaddress, json, platform, re, socket, subprocess, time, struct
+import concurrent.futures, importlib.util, ipaddress, json, platform, re, socket, subprocess, time, struct, urllib.request
 from routeros import RouterOSClient, validate_router_host, validate_router_port
 from device_registry import merge_observations
 from unifi import UniFiClient, validate_controller_host
@@ -212,6 +212,78 @@ def monitor_targets(values) -> list[dict]:
     with concurrent.futures.ThreadPoolExecutor(max_workers=min(20, len(targets))) as pool:
         return list(pool.map(check, targets))
 
+
+def ping_detailed(ip_value: str, count: int = 4) -> dict:
+    targets = validate_monitor_targets([ip_value])
+    if not isinstance(count, int) or isinstance(count, bool) or not 1 <= count <= 10:
+        raise ValueError("عدد محاولات Ping يجب أن يكون من 1 إلى 10.")
+    ip = targets[0]
+    samples = []
+    for _ in range(count):
+        started = time.monotonic()
+        ok = ping(ip)
+        elapsed = round((time.monotonic() - started) * 1000, 2)
+        if ok:
+            samples.append(elapsed)
+    loss = round((count - len(samples)) * 100 / count, 1)
+    return {"ip": ip, "sent": count, "received": len(samples), "lost": count-len(samples),
+            "packet_loss_percent": loss, "min_ms": min(samples) if samples else None,
+            "avg_ms": round(sum(samples)/len(samples), 2) if samples else None,
+            "max_ms": max(samples) if samples else None,
+            "status": "يستجيب" if samples else "لم يرد على ICMP",
+            "note": "عدم الرد لا يثبت توقف الجهاز؛ قد يكون ICMP محجوباً."}
+
+
+def run_speedtest() -> dict:
+    base = "https://speed.cloudflare.com"
+    download_bytes, upload_bytes = 5 * 1024 * 1024, 1 * 1024 * 1024
+    def transfer(url, data=None):
+        req = urllib.request.Request(url, data=data,
+            headers={"User-Agent": "NETSORA-AI-SpeedTest/1.0",
+                     "Content-Type": "application/octet-stream"},
+            method="POST" if data is not None else "GET")
+        started = time.monotonic()
+        with urllib.request.urlopen(req, timeout=20) as response:
+            total = 0
+            while True:
+                chunk = response.read(65536)
+                if not chunk: break
+                total += len(chunk)
+                if total > 6 * 1024 * 1024:
+                    raise ValueError("Speed test response exceeded its safety limit.")
+        return total, max(time.monotonic() - started, 0.001)
+    started = time.monotonic()
+    req = urllib.request.Request(base + "/cdn-cgi/trace",
+                                 headers={"User-Agent": "NETSORA-AI-SpeedTest/1.0"})
+    with urllib.request.urlopen(req, timeout=10) as response: response.read(4096)
+    latency = round((time.monotonic() - started) * 1000, 2)
+    down, down_time = transfer(base + "/__down?bytes=" + str(download_bytes))
+    _, up_time = transfer(base + "/__up", b"0" * upload_bytes)
+    return {"download_mbps": round(down * 8 / down_time / 1_000_000, 2),
+            "upload_mbps": round(upload_bytes * 8 / up_time / 1_000_000, 2),
+            "latency_ms": latency, "download_bytes": down, "upload_bytes": upload_bytes,
+            "server": "Cloudflare speed.cloudflare.com",
+            "note": "قياس تقريبي من الجهاز الذي يشغّل NETSORA Agent؛ قد تختلف النتيجة عن جهاز آخر."}
+
+
+def detect_attendance_devices(values) -> list[dict]:
+    targets = validate_monitor_targets(values)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=min(16, len(targets))) as pool:
+        observations = list(pool.map(probe, targets))
+    found = []
+    for row in observations:
+        label, confidence, evidence = classify(row.get("open_ports", []), row.get("hostname", ""))
+        if "بصمة" in label or "حضور" in label:
+            vendor_hint = vendor_from_mac(row.get("mac", "")) if row.get("mac") else "غير معروف"
+            found.append({"ip": row["ip"], "hostname": row.get("hostname", ""),
+                "mac": row.get("mac", ""), "vendor_hint": vendor_hint,
+                "device_type": label, "model": None, "confidence": confidence,
+                "evidence": [evidence] + (["المنفذ TCP/4370 مفتوح"] if 4370 in row.get("open_ports", []) else []),
+                "open_ports": row.get("open_ports", []),
+                "identification_limit": "لا يمكن تأكيد الشركة والطراز من رقم المنفذ وحده؛ يلزم SNMP أو بروتوكول/API خاص بالجهاز."})
+    return found
+
+
 def discover(cidr: str) -> list[dict]:
     network = validate_network(cidr)
     hosts = [str(x) for x in network.hosts()]
@@ -379,7 +451,7 @@ class Handler(BaseHTTPRequestHandler):
         origin = self.headers.get("Origin", "")
         if not validate_agent_origin(origin):
             return self.send_json(403, {"error": "A trusted NETSORA UI Origin is required."})
-        if self.path not in ("/discover", "/monitor", "/routeros/inventory", "/unifi/inventory", "/snmpv3/inventory", "/inventory/merge", "/profiles/validate"):
+        if self.path not in ("/discover", "/monitor", "/ping", "/speedtest", "/attendance/detect", "/routeros/inventory", "/unifi/inventory", "/snmpv3/inventory", "/inventory/merge", "/profiles/validate"):
             return self.send_json(404, {"error": "Not found"})
         try:
             raw_size = self.headers.get("Content-Length")
@@ -415,6 +487,16 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/monitor":
                 results = monitor_targets(data.get("ips"))
                 return self.send_json(200, {"devices": results, "count": len(results), "timestamp": int(time.time())})
+            if self.path == "/ping":
+                result = ping_detailed(str(data.get("ip", "")), data.get("count", 4))
+                return self.send_json(200, result)
+            if self.path == "/speedtest":
+                return self.send_json(200, run_speedtest())
+            if self.path == "/attendance/detect":
+                results = detect_attendance_devices(data.get("ips"))
+                return self.send_json(200, {"devices": results, "count": len(results),
+                    "identified_exact_models": 0, "read_only": True,
+                    "note": "نتائج مرشحة مبنية على أدلة الشبكة؛ لا يُفترض موديل غير معلن من الجهاز."})
             if self.path == "/routeros/inventory":
                 host = validate_router_host(str(data.get("host", "")))
                 username = str(data.get("username", ""))
