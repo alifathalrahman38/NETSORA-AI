@@ -1,5 +1,5 @@
-const CACHE_NAME = "netsora-shell-v8";
-const APP_SHELL = ["./", "./index.html", "./manifest.webmanifest", "./assets/netsora-icon.svg"];
+const CACHE_NAME = "netsora-shell-v9";
+const APP_SHELL = ["./", "./index.html", "./manifest.webmanifest", "./assets/netsora-icon.svg", "./assets/netsora-dashboard-completion.js", "./assets/netsora-ai-diagnostics.js"];
 
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)));
