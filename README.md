@@ -64,12 +64,12 @@ Health and capability endpoints:
 ## Safety boundaries
 
 - Agent binds to loopback only.
-- Discovery is limited to one private IPv4 /21 or smaller (maximum 2,046 usable hosts). The Android scanner blocks overlapping scans and caps its worker pool at 48.
-- Monitoring API accepts up to 100 private IPv4 targets per request; the dashboard processes up to 2,046 registered addresses in sequential batches of 100.
+- A single low-level discovery unit remains one private IPv4 /21 or smaller (maximum 2,046 usable hosts). The local Agent now accepts chunked discovery jobs covering up to 1,000,000 private IPv4 addresses across up to 256 non-overlapping CIDRs; it splits larger scopes into /21 units, runs at most two jobs concurrently, reports progress, and retains at most 50,000 result rows per job. This is a bounded job engine, not a claim that one phone can probe one million hosts directly. Android native discovery remains bounded and does not yet control these Agent jobs remotely.
+- Monitoring API accepts up to 100 private IPv4 targets per request; the dashboard processes registered addresses in sequential batches.
 - UniFi and SNMP adapters expose read-only inventory. RouterOS has two initial low-impact write actions: rename router identity and change an interface comment, both previewed and explicitly approved before execution.
 - Android now includes an AES-256-GCM credential vault backed by a non-exportable Android Keystore key, with save / restore / delete controls for RouterOS, UniFi and SNMP credentials.
 - The Python Agent still handles credentials in memory per request/session. Windows encrypted credential storage is not yet implemented.
-- No internet-facing listener, remote relay, or authenticated remote pairing is implemented.
+- No internet-facing listener, remote relay, or authenticated mobile-to-Agent pairing is implemented. The chunked job API is available only through the loopback-bound Agent on the same computer until the secure mobile pairing workflow is implemented.
 - Do not forward TCP port 8765 from a router or firewall.
 - Use read-only device accounts and only scan networks you are authorized to administer.
 
