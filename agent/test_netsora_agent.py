@@ -1,7 +1,8 @@
 import unittest
 import importlib.util
 import ipaddress
-from unittest.mock import patch\nfrom netsora_agent import VERSION, validate_network, validate_monitor_targets, classify, vendor_from_mac, validate_agent_host, validate_agent_origin, capabilities_payload, detect_local_networks, auto_detect_network, ping_detailed, detect_attendance_devices
+from unittest.mock import patch
+from netsora_agent import VERSION, validate_network, validate_monitor_targets, classify, vendor_from_mac, validate_agent_host, validate_agent_origin, capabilities_payload, detect_local_networks, auto_detect_network, ping_detailed, detect_attendance_devices
 
 class DiscoveryTests(unittest.TestCase):
     def test_agent_version_matches_android_release(self):
