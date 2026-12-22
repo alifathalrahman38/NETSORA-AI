@@ -1,0 +1,63 @@
+/* NETSORA AI evidence-grounded diagnostic UI */
+(function(){
+'use strict';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function snapshot(){
+ const assets=typeof window.getAssets==='function'?window.getAssets():[];
+ const devices=assets.slice(0,2000).map(a=>({
+  ip:a.ip||a.host||'',hostname:a.name||'',vendor:a.vendor||'',
+  model:a.model||'',type:a.type||'',status:a.pingStatus||a.status||'unknown',
+  evidence:Array.isArray(a.evidence)?a.evidence:[]
+ }));
+ const metrics={};
+ const metricMap={latency_ms:['latency_ms','pingLatencyMs'],packet_loss_percent:['packet_loss_percent','packetLossPercent'],download_mbps:['download_mbps','downloadMbps'],upload_mbps:['upload_mbps','uploadMbps'],cpu_percent:['cpu_percent','cpuPercent'],memory_used_percent:['memory_used_percent','memoryUsedPercent']};
+ for(const [target,keys] of Object.entries(metricMap)){
+  const values=assets.flatMap(a=>keys.map(k=>Number(a[k])).filter(v=>Number.isFinite(v)&&v>=0));
+  if(values.length)metrics[target]=values.reduce((a,b)=>a+b,0)/values.length;
+ }
+ return {devices,metrics,context:{source:'NETSORA local inventory',generated_at:new Date().toISOString()}};
+}
+function renderResult(result,host){
+ const findings=Array.isArray(result.findings)?result.findings:[];
+ const summary=document.createElement('div');summary.className='netsora-ai-summary';
+ summary.textContent=result.summary||'اكتمل تحليل البيانات المتاحة.';
+ host.append(summary);
+ if(!findings.length){const p=document.createElement('p');p.className='hint';p.textContent='لم تظهر مؤشرات مشكلة في البيانات الحالية. هذا لا يعني أن الشبكة سليمة بالكامل؛ قد تكون بيانات القياس غير متوفرة.';host.append(p)}
+ findings.forEach(f=>{
+  const card=document.createElement('article');card.className='netsora-ai-finding';
+  const title=document.createElement('h4');title.textContent=(f.title||f.id||'مؤشر يحتاج مراجعة')+' · '+(f.severity||'info');
+  const facts=document.createElement('p');facts.textContent='الأدلة: '+(f.observed_facts||[]).join('، ');
+  const causes=document.createElement('p');causes.textContent='أسباب محتملة: '+(f.possible_causes||[]).join('؛ ');
+  const checks=document.createElement('p');checks.textContent='فحوصات آمنة: '+(f.safe_checks||[]).join('؛ ');
+  card.append(title,facts,causes,checks);
+  if(f.caveat){const note=document.createElement('small');note.textContent='تنبيه: '+f.caveat;card.append(note)}
+  host.append(card);
+ });
+ const foot=document.createElement('p');foot.className='netsora-ai-foot';
+ foot.textContent='المحرك: '+(result.engine||'NETSORA')+' · جودة البيانات: '+(result.data_quality||'غير محددة')+' · تغييرات منفذة: 0. التشخيص استشاري ويعتمد على البيانات المتاحة فقط.';
+ host.append(foot);
+}
+function init(){
+ const section=$('diagnostics');if(!section||$('netsoraAiPanel'))return;
+ const panel=document.createElement('div');panel.id='netsoraAiPanel';panel.className='panel';panel.style.marginTop='14px';
+ panel.innerHTML='<div class="head"><h3>NETSORA AI · التشخيص الذكي</h3><span class="tag">قراءة فقط</span></div><p class="hint">يحلل سجل الأجهزة والقياسات الحقيقية المتاحة، ويعرض الأدلة والأسباب المحتملة وخطوات التحقق. لا ينفذ إصلاحات.</p><button type="button" class="btn primary" id="netsoraAiRun">ابدأ التشخيص الذكي</button><div id="netsoraAiStatus" class="log" aria-live="polite">جاهز لتحليل سجل الأجهزة الحالي.</div><div id="netsoraAiOutput" class="stack"></div>';
+ section.append(panel);
+ const style=document.createElement('style');style.textContent='.netsora-ai-summary{padding:13px;border:1px solid #28618a;border-radius:12px;background:#0b2136;font-weight:700;margin:12px 0}.netsora-ai-finding{padding:13px;margin:10px 0;border:1px solid #29445e;border-radius:12px;background:#0c1b2c}.netsora-ai-finding h4{margin:0 0 9px;color:#8edcff}.netsora-ai-finding p{font-size:12px;line-height:1.8;margin:7px 0}.netsora-ai-finding small,.netsora-ai-foot{display:block;color:#a8bfd2;font-size:11px;line-height:1.8;margin-top:9px}';document.head.append(style);
+ $('netsoraAiRun').addEventListener('click',async()=>{
+  const btn=$('netsoraAiRun'),status=$('netsoraAiStatus'),output=$('netsoraAiOutput');
+  btn.disabled=true;output.replaceChildren();status.textContent='جارٍ جمع سجل الأجهزة والقياسات المتاحة...';
+  try{
+   const data=snapshot();
+   if(!data.devices.length){status.textContent='لا توجد أجهزة في السجل. نفّذ اكتشاف الشبكة أولاً ثم أعد التشخيص.';return}
+   status.textContent='جارٍ تحليل '+data.devices.length+' جهازاً عبر NETSORA Local Agent...';
+   if(typeof window.agentRequest!=='function')throw new Error('واجهة الاتصال بالـ Agent غير متاحة في هذه الجلسة.');
+   const result=await window.agentRequest('/ai/diagnose',{method:'POST',timeoutMs:30000,body:JSON.stringify(data)});
+   renderResult(result,output);
+   status.textContent='اكتمل التشخيص. تمت قراءة '+data.devices.length+' سجل جهاز؛ لم يتم تغيير أي إعداد.';
+  }catch(error){status.textContent='تعذر تشغيل التشخيص الذكي: '+(error&&error.message?error.message:String(error))+' — تأكد من تشغيل NETSORA Local Agent على الجهاز المتصل بالشبكة.'}
+  finally{btn.disabled=false}
+ });
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+})();
