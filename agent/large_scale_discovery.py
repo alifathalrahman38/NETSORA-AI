@@ -1,4 +1,4 @@
-"""Bounded, resumable large-scope discovery jobs for authorized private IPv4 networks.
+"""Bounded, progress-reporting large-scope discovery jobs for authorized private IPv4 networks.
 
 The job manager never expands a large network into a million-element address list.
 It splits approved scopes into /21-or-smaller scan units and invokes the existing
