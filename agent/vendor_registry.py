@@ -13,7 +13,7 @@ VENDOR_FINGERPRINTS = {
     "Cisco Meraki": ("meraki",),
     "Huawei": ("huawei", "vrp"),
     "H3C": ("h3c", "comware"),
-    "HPE": ("hewlett packard enterprise", "procurve", "arubaos-switch"),
+    "HPE": ("hewlett packard enterprise", "hewlett packard", "procurve", "arubaos-switch", "proliant"),
     "Aruba": ("aruba", "arubaos"),
     "Juniper": ("juniper", "junos"),
     "Fortinet": ("fortinet", "fortigate", "fortios"),
@@ -33,7 +33,7 @@ VENDOR_FINGERPRINTS = {
     "Grandstream": ("grandstream",),
     "Allied Telesis": ("allied telesis",),
     "Dell": ("dell", "powerconnect", "os10"),
-    "HPE": ("hewlett packard", "proliant"),
+
     "Lenovo": ("lenovo", "thinksystem"),
     "Supermicro": ("supermicro",),
     "Fujitsu": ("fujitsu",),
@@ -53,7 +53,7 @@ VENDOR_FINGERPRINTS = {
     "Axis": ("axis communications", "axis network camera"),
     "Uniview": ("uniview", "unv"),
     "Hanwha Vision": ("hanwha", "wisenet"),
-    "Bosch": ("bosch security",),
+    "Bosch": ("bosch security", "bosch video"),
     "Vivotek": ("vivotek",),
     "Reolink": ("reolink",),
     "Avigilon": ("avigilon",),
@@ -61,7 +61,7 @@ VENDOR_FINGERPRINTS = {
     "Tiandy": ("tiandy",),
     "TVT": ("tvt",),
     "Milesight": ("milesight",),
-    "ZKTeco": ("zkteco",),
+    "ZKTeco": ("zkteco", "zkaccess"),
     "Anviz": ("anviz",),
     "Suprema": ("suprema",),
     "HikCentral": ("hikcentral",),
@@ -70,7 +70,7 @@ VENDOR_FINGERPRINTS = {
     "Nx Witness": ("network optix", "nx witness"),
     "Blue Iris": ("blue iris",),
     "VMS": ("video management system",),
-    "HP": ("hewlett-packard", "hewlett packard"),
+    "HP": ("hewlett-packard",),
     "Epson": ("epson",),
     "Brother": ("brother",),
     "Canon": ("canon",),
@@ -80,8 +80,9 @@ VENDOR_FINGERPRINTS = {
     "Lexmark": ("lexmark",),
     "APC": ("american power conversion", "apc ups"),
     "Eaton": ("eaton",),
+    "Raspberry Pi": ("raspberry pi",),
     "Vertiv": ("vertiv", "liebert"),
-    "Huawei Fusion": ("fusionmodule", "fusionserver"),
+    "Huawei Fusion": ("fusionmodule", "fusionserver", "fusioncompute"),
     "OpenWrt": ("openwrt",),
     "pfSense": ("pfsense",),
     "OPNsense": ("opnsense",),
@@ -97,11 +98,18 @@ WIFI_VENDORS = {"Ubiquiti", "Cisco", "Cisco Meraki", "Aruba", "HPE", "TP-Link",
                 "Netgear", "D-Link", "Zyxel", "Grandstream", "MikroTik"}
 
 def identify_vendor(*values: str) -> str:
+    """Choose the most specific known fingerprint, avoiding broad-brand collisions."""
     text = " ".join(str(value or "") for value in values).lower()
-    for vendor, terms in VENDOR_FINGERPRINTS.items():
-        if any(term in text for term in terms):
-            return vendor
-    return ""
+    matches = [
+        (len(term), vendor)
+        for vendor, terms in VENDOR_FINGERPRINTS.items()
+        for term in terms
+        if term and term in text
+    ]
+    if not matches:
+        return ""
+    # Longer signatures are more specific (e.g. Dell EMC before Dell).
+    return max(matches, key=lambda item: item[0])[1]
 
 def classify_identity(identity: dict) -> dict:
     description = str(identity.get("sysDescr", "") or "").strip()
