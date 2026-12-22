@@ -94,7 +94,7 @@ create table public.telemetry (
   observed_at timestamptz not null,
   labels jsonb not null default '{}'::jsonb,
   foreign key (organization_id,site_id) references public.sites(organization_id,id) on delete cascade,
-  foreign key (organization_id,agent_id) references public.agents(organization_id,id) on delete set null,
+  foreign key (organization_id,agent_id) references public.agents(organization_id,id) on delete set null (agent_id),
   foreign key (organization_id,device_id) references public.devices(organization_id,id) on delete set null
 );
 create index telemetry_org_site_metric_time_idx on public.telemetry(organization_id,site_id,metric,observed_at desc);
@@ -149,6 +149,39 @@ create table public.audit_log (
   foreign key (organization_id,actor_agent_id) references public.agents(organization_id,id) on delete set null
 );
 create index audit_org_time_idx on public.audit_log(organization_id,created_at desc);
+
+
+-- Automatically grant the creator ownership of a newly created organization.
+create or replace function public.bootstrap_organization_owner()
+returns trigger language plpgsql security definer
+set search_path = public
+as $
+begin
+  insert into public.organization_members(organization_id,user_id,role)
+  values (new.id,new.created_by,'owner')
+  on conflict (organization_id,user_id) do nothing;
+  return new;
+end;
+$;
+create trigger organizations_bootstrap_owner
+after insert on public.organizations
+for each row execute function public.bootstrap_organization_owner();
+
+-- Keep a minimal profile row for each authenticated account.
+create or replace function public.bootstrap_profile()
+returns trigger language plpgsql security definer
+set search_path = public
+as $
+begin
+  insert into public.profiles(id,display_name)
+  values (new.id, coalesce(new.raw_user_meta_data->>'name', new.raw_user_meta_data->>'full_name'))
+  on conflict (id) do nothing;
+  return new;
+end;
+$;
+create trigger auth_user_bootstrap_profile
+after insert on auth.users
+for each row execute function public.bootstrap_profile();
 
 -- Security-definer membership check avoids recursive RLS policies.
 create or replace function public.is_org_member(target_org uuid)
