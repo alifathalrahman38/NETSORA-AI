@@ -113,3 +113,11 @@ The Windows Agent exposes three Origin-guarded local endpoints:
 - POST /credentials/load — decrypt a record in the signed-in Windows user context.
 - POST /credentials/delete — remove an encrypted record.
 Credential IDs are limited to a conservative character set; record size is capped; the API binds to loopback and never logs credential values. On non-Windows systems these endpoints return unavailable rather than falling back to plaintext storage.
+
+
+### Windows credential vault API
+The Windows Agent exposes three Origin-guarded local endpoints:
+- POST /credentials/save — encrypt and store a credential record using Windows DPAPI CurrentUser.
+- POST /credentials/load — decrypt a record in the signed-in Windows user context.
+- POST /credentials/delete — remove an encrypted record.
+Credential IDs are limited to a conservative character set; record size is capped; the API binds to loopback and never logs credential values. On non-Windows systems these endpoints return unavailable rather than falling back to plaintext storage.
