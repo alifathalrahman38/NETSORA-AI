@@ -56,10 +56,10 @@ class CredentialVault:
             protect = crypt32.CryptUnprotectData
             protect.restype = ctypes.c_int
             protect.argtypes = [ctypes.POINTER(DATA_BLOB),
-                ctypes.POINTER(ctypes.c_wchar_p), ctypes.POINTER(DATA_BLOB),
+                ctypes.POINTER(ctypes.c_void_p), ctypes.POINTER(DATA_BLOB),
                 ctypes.c_void_p, ctypes.c_void_p, ctypes.c_ulong,
                 ctypes.POINTER(DATA_BLOB)]
-            description = ctypes.c_wchar_p()
+            description = ctypes.c_void_p()
             ok = protect(ctypes.byref(source), ctypes.byref(description),
                          None, None, None, flags, ctypes.byref(output))
         else:
@@ -80,7 +80,7 @@ class CredentialVault:
             kernel32.LocalFree.restype = ctypes.c_void_p
             kernel32.LocalFree(ctypes.cast(output.pbData, ctypes.c_void_p))
             if decrypt and description.value:
-                kernel32.LocalFree(ctypes.cast(description, ctypes.c_void_p))
+                kernel32.LocalFree(description.value)
 
     def _read_records(self) -> dict[str, str]:
         if not self.path.exists():
