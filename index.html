@@ -832,12 +832,18 @@ document.getElementById('startDiscovery').addEventListener('click',async()=>{
    const done=Number(job.completed_units||0),total=Number(job.total_units||1);
    log.textContent='الفحص الموزع يعمل · '+done+' من '+total+' نطاق فرعي · '+Number(job.devices_found||0)+' جهاز مكتشف · النطاق الحالي '+(job.current_cidr||'يتم التجهيز')+'. يمكنك إبقاء Agent يعمل حتى الاكتمال.';
    await new Promise(resolve=>setTimeout(resolve,1200));
-   job=await agentRequest('/discover/jobs/'+encodeURIComponent(jobId),{method:'GET',timeoutMs:15000});
+   job=await agentRequest('/discover/jobs/'+encodeURIComponent(jobId)+'?limit=1',{method:'GET',timeoutMs:15000});
   }
   if(job.status!=='completed')throw new Error(job.error||'انتهت المهمة بحالة '+job.status);
-  lastDiscovered=job.devices||[];saveDiscoveredAssets(lastDiscovered,'NETSORA chunked Agent discovery');
+  lastDiscovered=[];const stored=Math.min(Number(job.devices_stored||0),50000);
+  for(let offset=0;offset<stored;offset+=500){
+   const page=await agentRequest('/discover/jobs/'+encodeURIComponent(jobId)+'?offset='+offset+'&limit=500',{method:'GET',timeoutMs:30000});
+   lastDiscovered.push(...(page.devices||[]));
+   log.textContent='اكتمل الفحص، جارٍ تحميل النتائج إلى الجوال: '+lastDiscovered.length+' من '+stored+'.';
+  }
+  saveDiscoveredAssets(lastDiscovered,'NETSORA chunked Agent discovery');
   const liveCount=document.getElementById('liveCount');if(liveCount)liveCount.textContent=lastDiscovered.length;
-  log.textContent='اكتمل الفحص المجزأ: '+job.completed_units+' نطاقاً فرعياً · '+job.devices_found+' جهاز مكتشف · تم عرض '+lastDiscovered.length+' نتيجة.'+(job.truncated?' تنبيه: تم بلوغ حد تخزين النتائج داخل المهمة؛ استخدم مصادر الراوتر/السويتش لاستكمال جرد الأجهزة.':'');
+  log.textContent='اكتمل الفحص المجزأ: '+job.completed_units+' نطاقاً فرعياً · '+job.devices_found+' جهاز مكتشف · تم تحميل '+lastDiscovered.length+' نتيجة.'+(job.truncated?' تنبيه: تم بلوغ حد تخزين النتائج داخل المهمة؛ استخدم مصادر الراوتر/السويتش لاستكمال جرد الأجهزة.':'');
   renderDiscovered(lastDiscovered);
  }catch(e){log.textContent='تعذر إكمال الفحص: '+e.message+'. تأكد من تشغيل إصدار Agent الذي يدعم مهام الفحص المجزأ.'}
  finally{btn.disabled=false}
