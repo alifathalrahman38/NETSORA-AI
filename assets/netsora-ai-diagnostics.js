@@ -20,7 +20,10 @@ function snapshot(){
   const values=assets.flatMap(a=>keys.map(k=>Number(a[k])).filter(v=>Number.isFinite(v)&&v>=0));
   if(values.length)metrics[target]=values.reduce((a,b)=>a+b,0)/values.length;
  }
- return {devices,metrics,context:{source:'NETSORA local inventory',generated_at:new Date().toISOString()}};
+ const history=assets.flatMap(a=>(Array.isArray(a.history)?a.history:[])
+  .filter(h=>h&&typeof h==='object'&&h.metrics&&typeof h.metrics==='object')
+  .map(h=>({time:h.time||h.timestamp||'',metrics:h.metrics,source:h.source||'local inventory'})));
+ return {devices,metrics,history:history.slice(-5000),context:{source:'NETSORA local inventory',generated_at:new Date().toISOString()}};
 }
 function renderResult(result,host){
  const findings=Array.isArray(result.findings)?result.findings:[];
@@ -46,9 +49,32 @@ function renderResult(result,host){
 function init(){
  const section=$('diagnostics');if(!section||$('netsoraAiPanel'))return;
  const panel=document.createElement('div');panel.id='netsoraAiPanel';panel.className='panel';panel.style.marginTop='14px';
- panel.innerHTML='<div class="head"><h3>NETSORA AI · التشخيص الذكي</h3><span class="tag">قراءة فقط</span></div><p class="hint">يحلل سجل الأجهزة والقياسات الحقيقية المتاحة، ويعرض الأدلة والأسباب المحتملة وخطوات التحقق. لا ينفذ إصلاحات.</p><button type="button" class="btn primary" id="netsoraAiRun">ابدأ التشخيص الذكي</button><div id="netsoraAiStatus" class="log" aria-live="polite">جاهز لتحليل سجل الأجهزة الحالي.</div><div id="netsoraAiOutput" class="stack"></div>';
+ panel.innerHTML='<div class="head"><h3>NETSORA AI · التشخيص الذكي</h3><span class="tag">قراءة فقط</span></div><p class="hint">يحلل سجل الأجهزة والقياسات الحقيقية المتاحة، ويعرض الأدلة والأسباب المحتملة وخطوات التحقق. لا ينفذ إصلاحات.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn primary" id="netsoraAiRun">ابدأ التشخيص الذكي</button><button type="button" class="btn" id="netsoraAiAnomalies">حلل التغيرات التاريخية</button></div><div id="netsoraAiStatus" class="log" aria-live="polite">جاهز لتحليل سجل الأجهزة الحالي.</div><div id="netsoraAiOutput" class="stack"></div>';
  section.append(panel);
  const style=document.createElement('style');style.textContent='.netsora-ai-summary{padding:13px;border:1px solid #28618a;border-radius:12px;background:#0b2136;font-weight:700;margin:12px 0}.netsora-ai-finding{padding:13px;margin:10px 0;border:1px solid #29445e;border-radius:12px;background:#0c1b2c}.netsora-ai-finding h4{margin:0 0 9px;color:#8edcff}.netsora-ai-finding p{font-size:12px;line-height:1.8;margin:7px 0}.netsora-ai-finding small,.netsora-ai-foot{display:block;color:#a8bfd2;font-size:11px;line-height:1.8;margin-top:9px}';document.head.append(style);
+ $('netsoraAiAnomalies').addEventListener('click',async()=>{
+  const btn=$('netsoraAiAnomalies'),status=$('netsoraAiStatus'),output=$('netsoraAiOutput');
+  btn.disabled=true;output.replaceChildren();
+  try{
+   const data=snapshot();
+   if(data.history.length<5){status.textContent='نحتاج خمس قراءات Ping تاريخية على الأقل. شغّل تحديث المراقبة عدة مرات ثم أعد التحليل.';return}
+   status.textContent='جارٍ تحليل '+data.history.length+' قراءة تاريخية...';
+   if(typeof window.agentRequest!=='function')throw new Error('واجهة الاتصال بالـ Agent غير متاحة.');
+   const result=await window.agentRequest('/ai/anomalies',{method:'POST',timeoutMs:30000,body:JSON.stringify({history:data.history,min_samples:5})});
+   const summary=document.createElement('div');summary.className='netsora-ai-summary';
+   summary.textContent=result.anomalies&&result.anomalies.length?'تم رصد '+result.anomalies.length+' تغيرات تستحق المراجعة.':'لم يظهر انحراف واضح في القراءات المتاحة.';
+   output.append(summary);
+   (result.anomalies||[]).forEach(a=>{
+    const card=document.createElement('article');card.className='netsora-ai-finding';
+    const h=document.createElement('h4');h.textContent=a.metric+' · '+a.severity;
+    const p=document.createElement('p');p.textContent='القراءة الحالية: '+a.current+' · خط الأساس: '+a.baseline_median+' · الاتجاه: '+a.direction;
+    const note=document.createElement('p');note.textContent=a.explanation||'يلزم التحقق من القياس.';
+    card.append(h,p,note);output.append(card);
+   });
+   status.textContent='اكتمل تحليل التاريخ. عدد العينات: '+result.samples_received+' · لم يتم تنفيذ أي تغيير.';
+  }catch(error){status.textContent='تعذر تحليل التاريخ: '+(error&&error.message?error.message:String(error))}
+  finally{btn.disabled=false}
+ });
  $('netsoraAiRun').addEventListener('click',async()=>{
   const btn=$('netsoraAiRun'),status=$('netsoraAiStatus'),output=$('netsoraAiOutput');
   btn.disabled=true;output.replaceChildren();status.textContent='جارٍ جمع سجل الأجهزة والقياسات المتاحة...';
