@@ -378,7 +378,7 @@ public class MainActivity extends Activity {
                     port.put("mtu", routerMapValue(row, "mtu", ""));
                     port.put("comment", routerMapValue(row, "comment", ""));
                     port.put("bridge", bridge); port.put("pvid", pvid); port.put("hw_offload", hw);
-                    port.put("learned_mac_count", learned); port.put("rx_bytes", rx); port.put("tx_bytes", tx);
+                    port.put("learned_mac_count", learned); port.put("rx_bytes", row.containsKey("rx-byte") ? rx : JSONObject.NULL); port.put("tx_bytes", row.containsKey("tx-byte") ? tx : JSONObject.NULL);
                     portInventory.put(port);
                 }
                 JSONObject traffic = new JSONObject();
