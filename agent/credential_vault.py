@@ -79,6 +79,8 @@ class CredentialVault:
             kernel32.LocalFree.argtypes = [ctypes.c_void_p]
             kernel32.LocalFree.restype = ctypes.c_void_p
             kernel32.LocalFree(ctypes.cast(output.pbData, ctypes.c_void_p))
+            if decrypt and description.value:
+                kernel32.LocalFree(ctypes.cast(description, ctypes.c_void_p))
 
     def _read_records(self) -> dict[str, str]:
         if not self.path.exists():
