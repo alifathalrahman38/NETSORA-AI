@@ -141,3 +141,14 @@ subnet and performs the bounded discovery scan. If several interfaces/networks e
 the Agent refuses to guess and asks the UI/operator to select the intended network.
 This is important on school/company computers with separate management, camera and
 staff VLAN interfaces. Discovery is read-only and limited to one private IPv4 /21.
+
+
+## Secure credential storage and approval-gated management
+
+- On Android the dashboard uses a native AES-256-GCM vault backed by Android Keystore. On Windows the dashboard uses the local Agent's DPAPI CurrentUser vault. Both support save, restore and delete; neither writes plaintext credentials to its vault file.
+- Windows vault endpoints are POST `/credentials/save`, `/credentials/load` and `/credentials/delete`. They are protected by loopback Host validation and the allowlisted NETSORA UI Origin.
+- `GET /management/actions` lists implemented write actions. The initial RouterOS-only set is identity rename and interface-comment update.
+- `POST /management/propose` reads and returns the exact current/desired value; it performs no write. The approval token expires after 180 seconds, is single-use, and is tied to the original host/account.
+- `POST /management/execute` consumes the proposal and performs the allowlisted RouterOS API-SSL operation only after the dashboard asks the operator to approve. The Agent re-reads the value to verify it and attempts rollback if verification fails.
+- The current write-action set is intentionally small and not yet field-certified against physical RouterOS 6.49/7 devices. UniFi, SNMP, carrier gateways, camera/NVR, server, switch and other profiles remain read-only or discovery-only until a corresponding vendor connector, approval workflow and real-device tests are added.
+- The audit file contains action metadata and outcomes only; it does not contain passwords, approval tokens or community strings.
