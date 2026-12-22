@@ -298,7 +298,7 @@ public class MainActivity extends Activity {
                 router.put("bridge_ports", routerRowsToJson(bridgePorts));
                 String version = resource.isEmpty() ? "" : routerMapValue(resource.get(0), "version", "");
                 router.put("routeros_family", version.startsWith("7") ? "7" : (version.startsWith("6.49") ? "6.49" : "unknown"));
-                router.put("device_source_rows", arp.size() + leases.size());
+                router.put("device_source_rows", arp.size() + leases.size()); router.put("arp_count", arp.size()); router.put("dhcp_lease_count", leases.size()); router.put("neighbor_count", neighbors.size()); router.put("bridge_host_count", bridgeHosts.size());
 
                 JSONArray devices = new JSONArray();
                 Map<String, JSONObject> byIp = new HashMap<>();
@@ -357,7 +357,7 @@ public class MainActivity extends Activity {
                         counter.put("mac_address", routerMapValue(row, "mac-address", ""));
                         counter.put("mtu", routerMapValue(row, "mtu", ""));
                         counter.put("comment", routerMapValue(row, "comment", ""));
-                        counter.put("rx_bytes", rx); counter.put("tx_bytes", tx);
+                        counter.put("rx_bytes", row.containsKey("rx-byte") ? rx : JSONObject.NULL); counter.put("tx_bytes", row.containsKey("tx-byte") ? tx : JSONObject.NULL);
                         trafficInterfaces.put(counter);
                     }
                     String bridge = "", pvid = "", hw = "";
