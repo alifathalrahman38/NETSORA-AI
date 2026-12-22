@@ -19,7 +19,7 @@
 | agent/device_registry.py | Source-aware inventory normalization and deduplication |
 | agent/routeros.py | Read-only RouterOS API-SSL adapter for RouterOS 6.49 and 7 |
 | agent/unifi.py | Read-only UniFi OS / Network API adapter |
-| agent/snmpv3.py | Optional SNMPv3 authPriv read-only adapter |
+| agent/snmpv3.py | Optional SNMPv3 authPriv read-only adapter |\n| agent/snmpv2c.py | Optional SNMPv2c read-only compatibility adapter |
 | android/ | Android WebView application and bounded local-network discovery |
 | agent/netsora_desktop.py | Windows desktop launcher |
 | sw.js | PWA shell cache and offline navigation fallback |
@@ -66,8 +66,9 @@ Health and capability endpoints:
 - Agent binds to loopback only.
 - Discovery is limited to one private IPv4 /21 or smaller (maximum 2,046 usable hosts). The Android scanner blocks overlapping scans and caps its worker pool at 48.
 - Monitoring API accepts up to 100 private IPv4 targets per request; the dashboard processes up to 2,046 registered addresses in sequential batches of 100.
-- RouterOS, UniFi and SNMP adapters expose read-only inventory operations.
-- Credentials are held in memory for a request/session and are not persisted by these adapters.
+- RouterOS, UniFi and SNMP adapters currently expose read-only inventory operations; write management is not yet enabled.
+- Android now includes an AES-256-GCM credential vault backed by a non-exportable Android Keystore key, with save / restore / delete controls for RouterOS, UniFi and SNMP credentials.
+- The Python Agent still handles credentials in memory per request/session. Windows encrypted credential storage is not yet implemented.
 - No internet-facing listener, remote relay, or authenticated remote pairing is implemented.
 - Do not forward TCP port 8765 from a router or firewall.
 - Use read-only device accounts and only scan networks you are authorized to administer.
@@ -95,3 +96,12 @@ Dashboard JavaScript and the service worker are syntax-checked in CI. Hardware i
 - `docs/UNIVERSAL_CONNECTOR_ARCHITECTURE.md` defines vendor-neutral discovery, capability states, adapter contracts, and release gates.
 - `docs/CONNECTOR_VALIDATION_MATRIX.md` tracks implemented methods and the real-device tests required before claiming model compatibility.
 - Protocol support is not blanket model support: capabilities are reported per device, firmware, permission and tested operation.
+
+
+## Credential vault and management approval
+
+- On Android, credential records are encrypted with AES-256-GCM using a key generated and held by Android Keystore. The dashboard offers save, restore and delete controls for RouterOS, UniFi and SNMP credentials.
+- Saved credentials are app-private and are not included in JSON/CSV inventory exports or repository files. Android backup is disabled.
+- RouterOS / UniFi / SNMP connectors are still read-only in this release. The vault does not imply that device configuration changes are enabled.
+- Future write actions must be connector-specific, capability-checked, previewed with exact changes and impact, explicitly approved by the user, and verified after execution. SNMP remains an inventory protocol; management writes should use a supported vendor API or other secure management interface.
+- Windows credential persistence and real-device management tests remain release gates.
