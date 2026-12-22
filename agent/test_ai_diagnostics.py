@@ -17,6 +17,26 @@ class AIDiagnosticsTests(unittest.TestCase):
         result = diagnose({"devices": [{"ip": "192.168.1.20", "status": "offline"}], "metrics": {}})
         self.assertIn("لا يثبت", result["findings"][0]["caveat"])
 
+    def test_device_ping_latency_is_reported_with_device_identity(self):
+        result = diagnose({"devices": [{
+            "ip": "10.0.0.8", "vendor": "Example", "model": "AP-1",
+            "ping_latency_ms": 220, "source": "SNMP"
+        }], "metrics": {}})
+        finding = next(x for x in result["findings"] if x["id"] == "device_high_latency")
+        self.assertEqual(finding["asset"], "10.0.0.8")
+        self.assertTrue(any("AP-1" in fact for fact in finding["observed_facts"]))
+
+    def test_interface_down_is_flagged_as_advisory(self):
+        result = diagnose({"devices": [{
+            "ip": "10.0.0.9", "interface": "ether5", "port_status": "down"
+        }], "metrics": {}})
+        self.assertEqual(result["findings"][0]["id"], "interface_down")
+        self.assertEqual(result["actions_executed"], 0)
+
+    def test_arabic_ping_response_is_recognized_as_reachable(self):
+        result = diagnose({"devices": [{"ip": "10.0.0.10", "status": "يستجيب"}], "metrics": {}})
+        self.assertEqual(result["findings"], [])
+
     def test_rejects_oversized_device_list(self):
         with self.assertRaises(ValueError):
             diagnose({"devices": [{}] * 2001})
