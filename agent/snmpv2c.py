@@ -47,14 +47,6 @@ class SNMPv2cClient:
                 if error or status:
                     raise SNMPv2cError("SNMPv2c GET failed; verify community and device access.")
                 identity[key] = str(varbinds[0][1]) if varbinds else ""
-            # ENTITY-MIB provides a stronger exact-model signal on supported devices.
-            for key, oid in {
-                "entPhysicalMfgName": "1.3.6.1.2.1.47.1.1.1.1.制造.1",
-                "entPhysicalModelName": "1.3.6.1.2.1.47.1.1.1.1.13.1",
-                "entPhysicalSerialNum": "1.3.6.1.2.1.47.1.1.1.1. serial.1",
-            }.items():
-                # Skip unsupported ENTITY-MIB fields; sysDescr remains the fallback.
-                pass
             values = []
             async for error, status, index, varbinds in walk_cmd(
                 engine, auth, target, context,
