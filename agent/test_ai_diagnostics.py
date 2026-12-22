@@ -1,5 +1,5 @@
 import unittest
-from ai_diagnostics import diagnose
+from ai_diagnostics import diagnose, detect_anomalies
 
 class AIDiagnosticsTests(unittest.TestCase):
     def test_empty_snapshot_does_not_invent_faults(self):
@@ -24,6 +24,31 @@ class AIDiagnosticsTests(unittest.TestCase):
     def test_rejects_bad_metrics(self):
         with self.assertRaises(ValueError):
             diagnose({"devices": [], "metrics": []})
+
+
+    def test_historical_latency_spike_is_flagged(self):
+        history = [{"latency_ms": 20} for _ in range(5)] + [{"latency_ms": 250}]
+        result = detect_anomalies(history)
+        self.assertEqual(result["status"], "anomaly_detected")
+        self.assertEqual(result["anomalies"][0]["metric"], "latency_ms")
+        self.assertEqual(result["actions_executed"], 0)
+
+    def test_small_latency_variation_is_not_flagged(self):
+        history = [{"latency_ms": 20} for _ in range(5)] + [{"latency_ms": 22}]
+        self.assertEqual(detect_anomalies(history)["anomalies"], [])
+
+    def test_missing_history_is_not_treated_as_zero(self):
+        result = detect_anomalies([{}, {}, {}, {}, {}])
+        self.assertEqual(result["anomalies"], [])
+        self.assertEqual(result["status"], "no_confirmed_anomaly")
+
+    def test_rejects_oversized_history(self):
+        with self.assertRaises(ValueError):
+            detect_anomalies([{}] * 5001)
+
+    def test_rejects_invalid_minimum_sample_count(self):
+        with self.assertRaises(ValueError):
+            detect_anomalies([], min_samples=2)
 
 if __name__ == "__main__":
     unittest.main()
