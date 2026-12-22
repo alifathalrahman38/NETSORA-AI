@@ -2,7 +2,7 @@ import unittest
 
 from adapter_framework import (
     AdapterContext, AdapterRegistry, AdapterSpec, DEFAULT_REGISTRY,
-    normalize_observation,
+    normalize_observation, resolve_capability_state,
 )
 
 
@@ -12,6 +12,33 @@ class AdapterFrameworkTests(unittest.TestCase):
         self.assertTrue({"routeros", "unifi", "snmpv3", "onvif-discovery"} <= implemented)
         self.assertNotIn("hikvision", implemented)
         self.assertEqual(DEFAULT_REGISTRY.get("hikvision").vendors, ("Hikvision",))
+
+    def test_capability_states_are_conservative_and_distinguish_failure_modes(self):
+        self.assertEqual(resolve_capability_state(connector_implemented=False),
+                         "connector_not_implemented")
+        self.assertEqual(resolve_capability_state(connector_implemented=True, reachable=False),
+                         "temporarily_unreachable")
+        self.assertEqual(resolve_capability_state(
+            connector_implemented=True, reachable=True, credentials_present=False),
+            "available_with_permissions")
+        self.assertEqual(resolve_capability_state(
+            connector_implemented=True, reachable=True, model_supported=False),
+            "unsupported_by_model_or_firmware")
+        self.assertEqual(resolve_capability_state(
+            connector_implemented=True, reachable=True, observed=False),
+            "not_exposed")
+        self.assertEqual(resolve_capability_state(
+            connector_implemented=True, reachable=True, observed=True),
+            "verified_available")
+        self.assertEqual(resolve_capability_state(connector_implemented=True),
+                         "not_tested")
+
+    def test_profile_payload_does_not_claim_physical_device_validation(self):
+        routeros = next(row for row in DEFAULT_REGISTRY.list() if row["id"] == "routeros")
+        self.assertEqual(routeros["capability_status"]["identity"], "not_tested")
+        hikvision = next(row for row in DEFAULT_REGISTRY.list() if row["id"] == "hikvision")
+        self.assertEqual(hikvision["capability_status"]["identity"],
+                         "connector_not_implemented")
 
     def test_filter_by_category(self):
         rows = DEFAULT_REGISTRY.list(category="nvr")
