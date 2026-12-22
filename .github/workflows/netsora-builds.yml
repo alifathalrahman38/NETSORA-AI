@@ -93,6 +93,7 @@ jobs:
           PY
           node --check dashboard-inline.js
           node --check sw.js
+          find assets -type f -name '*.js' -print0 | xargs -0 -r -n1 node --check
           python scripts/check_dashboard_contract.py
 
   release-metadata:
