@@ -26,6 +26,14 @@
 
 A protocol or vendor profile is not a promise that every model or firmware exposes the same features. Exact support requires testing the particular model, firmware, role and operation.
 
+### Evidence-grounded AI diagnostics
+
+- The Diagnostics tab now includes **NETSORA AI · التشخيص الذكي** and calls the local Agent `POST /ai/diagnose` endpoint.
+- It analyzes up to 2,000 inventory records plus metric fields that are actually present in the local inventory. Missing measurements remain unknown; the UI does not fabricate latency, packet loss, CPU or throughput values.
+- Findings include observed evidence, possible causes, safe verification steps and caveats. The current engine is explainable local rules, not a connected generative LLM; it works without a paid AI API.
+- The panel requires the local Agent to be running and reachable from the dashboard. It is advisory/read-only and reports zero actions executed. A future cloud LLM can be added behind an authenticated server, never by embedding a secret in the APK or GitHub Pages.
+
+
 ## Secure credential storage
 
 - **Android:** AES-256-GCM encryption with a non-exportable key held by Android Keystore. The dashboard offers save, restore and delete controls for RouterOS, UniFi and SNMP credentials.
