@@ -16,6 +16,7 @@ from credential_vault import CredentialVault, VaultUnavailable
 from management_actions import management_catalog, propose_routeros_action, execute_approved_action
 from large_scale_discovery import start_discovery_job, get_discovery_job, cancel_discovery_job
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlsplit, parse_qs
 
 VERSION = "2.5.10"
 AGENT_STARTED_AT = time.monotonic()
@@ -463,9 +464,15 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/local-networks":
             networks = detect_local_networks()
             return self.send_json(200, {"networks": networks, "count": len(networks), "auto_scan_available": len(networks) == 1})
-        if self.path.startswith("/discover/jobs/"):
-            job_id = self.path.rsplit("/", 1)[-1]
-            job = get_discovery_job(job_id)
+        if urlsplit(self.path).path.startswith("/discover/jobs/"):
+            job_id = urlsplit(self.path).path.rsplit("/", 1)[-1]
+            query = parse_qs(urlsplit(self.path).query)
+            try:
+                offset = int(query.get("offset", ["0"])[0])
+                limit = int(query.get("limit", ["500"])[0])
+                job = get_discovery_job(job_id, offset=offset, limit=limit)
+            except (TypeError, ValueError):
+                return self.send_json(400, {"error": "Invalid discovery result page."})
             return self.send_json(200, job) if job else self.send_json(404, {"error": "Discovery job not found."})
         self.send_json(404, {"error": "Not found"})
     def do_POST(self):
