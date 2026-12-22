@@ -46,6 +46,32 @@ function renderResult(result,host){
  foot.textContent='المحرك: '+(result.engine||'NETSORA')+' · جودة البيانات: '+(result.data_quality||'غير محددة')+' · تغييرات منفذة: 0. التشخيص استشاري ويعتمد على البيانات المتاحة فقط.';
  host.append(foot);
 }
+function median(values){const a=values.slice().sort((x,y)=>x-y),m=Math.floor(a.length/2);return a.length?(a.length%2?a[m]:(a[m-1]+a[m])/2):0}
+function localDiagnose(data){
+ const findings=[];
+ (data.devices||[]).forEach(d=>{
+  const latency=Number(d.ping_latency_ms);
+  if(Number.isFinite(latency)&&latency>=150)findings.push({id:'device_high_latency',title:'زمن استجابة مرتفع · '+(d.hostname||d.ip||'جهاز'),severity:latency>=300?'warning':'info',confidence:0.72,asset:d.ip||d.hostname||'',observed_facts:[ 'Ping '+latency+' ms',d.vendor||'',d.model||'',d.source||''].filter(Boolean),possible_causes:['ازدحام الشبكة أو ضعف Wi-Fi','مسار طويل أو حمل مرتفع على الجهاز','تأخير في نقطة الوصول أو الوصلة الصاعدة'],safe_checks:['قارن Ping من جهاز سلكي وآخر لاسلكي','افحص حمل نقطة الوصول والسويتش','كرر القياس في أوقات مختلفة'],caveat:'قراءة واحدة لا تحدد سبب التأخير.'});
+  const status=String(d.status||'').toLowerCase();
+  if(/لم يرد|offline|unreachable|down/.test(status))findings.push({id:'device_not_responding',title:'الجهاز لم يستجب للفحص · '+(d.hostname||d.ip||'جهاز'),severity:'info',confidence:0.48,asset:d.ip||d.hostname||'',observed_facts:[String(d.status||'')],possible_causes:['قد يكون ICMP محجوباً','قد يكون الجهاز نائماً أو خارج الشبكة','قد توجد سياسة عزل بين العملاء أو VLAN'],safe_checks:['تحقق من جدول ARP أو DHCP في الراوتر','اختبر الوصول من نفس VLAN','افحص خدمة الجهاز من واجهته الإدارية'],caveat:'عدم رد Ping لا يثبت أن الجهاز متوقف.'});
+  if(/down|disabled|متوقف|غير متصل/i.test(String(d.port_status||'')))findings.push({id:'interface_down',title:'منفذ يحتاج مراجعة · '+(d.interface||d.ip||'منفذ'),severity:'info',confidence:0.55,asset:d.ip||'',observed_facts:[String(d.port_status),String(d.interface||'')].filter(Boolean),possible_causes:['كابل مفصول أو منفذ معطل','قد يكون المنفذ غير مستخدم عمداً'],safe_checks:['راجع حالة المنفذ من السويتش','تحقق من الكابل والطرف المقابل'],caveat:'لا يتم اقتراح تفعيل المنفذ تلقائياً.'});
+ });
+ const avg=Number(data.metrics&&data.metrics.latency_ms);
+ if(Number.isFinite(avg)&&avg>=150)findings.push({id:'network_latency',title:'متوسط زمن الاستجابة مرتفع',severity:'warning',confidence:0.66,observed_facts:['متوسط Ping المتاح '+avg.toFixed(1)+' ms'],possible_causes:['ازدحام أو فقد في المسار','ضعف الإشارة اللاسلكية','ضغط على البوابة أو مزود الخدمة'],safe_checks:['نفذ Ping للبوابة ثم وجهة خارجية','قارن الاتصال السلكي واللاسلكي','شغّل Speed Test في نفس الفترة'],caveat:'المتوسط يعتمد فقط على القياسات المحفوظة في التطبيق.'});
+ return {engine:'NETSORA On-device Rule Analysis',summary:findings.length?'ظهر '+findings.length+' مؤشر يحتاج تحققاً من القراءات المحلية.':'لم تظهر مؤشرات واضحة في البيانات المحلية الحالية.',data_quality:'محلية ومحدودة بما استطاع الهاتف جمعه',findings,actions_executed:0,requires_human_approval_for_changes:true};
+}
+function localAnomalies(history){
+ const keys=[...new Set((history||[]).flatMap(h=>Object.keys(h.metrics||{})))],anomalies=[];
+ keys.forEach(metric=>{
+  const samples=(history||[]).map(h=>Number(h.metrics&&h.metrics[metric])).filter(v=>Number.isFinite(v)&&v>=0);
+  if(samples.length<5)return;
+  const current=samples[samples.length-1],base=samples.slice(0,-1),center=median(base),mad=median(base.map(v=>Math.abs(v-center)));
+  const threshold=Math.max(3*1.4826*mad,metric==='latency_ms'?40:Math.max(1,Math.abs(center)*0.2));
+  const delta=current-center;
+  if(Math.abs(delta)>threshold)anomalies.push({metric,current,baseline_median:center,direction:delta>0?'ارتفاع':'انخفاض',severity:delta>0?'warning':'info',explanation:'انحراف عن خط الأساس المحلي باستخدام وسيط القراءات؛ يحتاج مراجعة ولا يمثل تنبؤاً مؤكداً.'});
+ });
+ return {engine:'NETSORA On-device Historical Analysis',samples_received:(history||[]).length,anomalies};
+}
 function init(){
  const section=$('diagnostics');if(!section||$('netsoraAiPanel'))return;
  const panel=document.createElement('div');panel.id='netsoraAiPanel';panel.className='panel';panel.style.marginTop='14px';
@@ -60,7 +86,9 @@ function init(){
    if(data.history.length<5){status.textContent='نحتاج خمس قراءات Ping تاريخية على الأقل. شغّل تحديث المراقبة عدة مرات ثم أعد التحليل.';return}
    status.textContent='جارٍ تحليل '+data.history.length+' قراءة تاريخية...';
    if(typeof window.agentRequest!=='function')throw new Error('واجهة الاتصال بالـ Agent غير متاحة.');
-   const result=await window.agentRequest('/ai/anomalies',{method:'POST',timeoutMs:30000,body:JSON.stringify({history:data.history,min_samples:5})});
+   let result,localFallback=false;
+   try{result=await window.agentRequest('/ai/anomalies',{method:'POST',timeoutMs:30000,body:JSON.stringify({history:data.history,min_samples:5})})}
+   catch(error){if(!window.NetsoraNative)throw error;result=localAnomalies(data.history);localFallback=true}
    const summary=document.createElement('div');summary.className='netsora-ai-summary';
    summary.textContent=result.anomalies&&result.anomalies.length?'تم رصد '+result.anomalies.length+' تغيرات تستحق المراجعة.':'لم يظهر انحراف واضح في القراءات المتاحة.';
    output.append(summary);
@@ -71,7 +99,7 @@ function init(){
     const note=document.createElement('p');note.textContent=a.explanation||'يلزم التحقق من القياس.';
     card.append(h,p,note);output.append(card);
    });
-   status.textContent='اكتمل تحليل التاريخ. عدد العينات: '+result.samples_received+' · لم يتم تنفيذ أي تغيير.';
+   status.textContent=(localFallback?'اكتمل التحليل المحلي على الهاتف':'اكتمل تحليل التاريخ عبر Agent')+'. عدد العينات: '+result.samples_received+' · لم يتم تنفيذ أي تغيير.';
   }catch(error){status.textContent='تعذر تحليل التاريخ: '+(error&&error.message?error.message:String(error))}
   finally{btn.disabled=false}
  });
@@ -83,9 +111,11 @@ function init(){
    if(!data.devices.length){status.textContent='لا توجد أجهزة في السجل. نفّذ اكتشاف الشبكة أولاً ثم أعد التشخيص.';return}
    status.textContent='جارٍ تحليل '+data.devices.length+' جهازاً عبر NETSORA Local Agent...';
    if(typeof window.agentRequest!=='function')throw new Error('واجهة الاتصال بالـ Agent غير متاحة في هذه الجلسة.');
-   const result=await window.agentRequest('/ai/diagnose',{method:'POST',timeoutMs:30000,body:JSON.stringify(data)});
+   let result,localFallback=false;
+   try{result=await window.agentRequest('/ai/diagnose',{method:'POST',timeoutMs:30000,body:JSON.stringify(data)})}
+   catch(error){if(!window.NetsoraNative)throw error;result=localDiagnose(data);localFallback=true}
    renderResult(result,output);
-   status.textContent='اكتمل التشخيص. تمت قراءة '+data.devices.length+' سجل جهاز؛ لم يتم تغيير أي إعداد.';
+   status.textContent=(localFallback?'اكتمل التشخيص المحلي على الهاتف':'اكتمل التشخيص عبر Agent')+'. تمت قراءة '+data.devices.length+' سجل جهاز؛ لم يتم تغيير أي إعداد.';
   }catch(error){status.textContent='تعذر تشغيل التشخيص الذكي: '+(error&&error.message?error.message:String(error))+' — تأكد من تشغيل NETSORA Local Agent على الجهاز المتصل بالشبكة.'}
   finally{btn.disabled=false}
  });
