@@ -14,6 +14,7 @@ from adapter_framework import DEFAULT_REGISTRY
 from deployment_profiles import validate_profile
 from credential_vault import CredentialVault, VaultUnavailable
 from management_actions import management_catalog, propose_routeros_action, execute_approved_action
+from large_scale_discovery import start_discovery_job, get_discovery_job, cancel_discovery_job
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 VERSION = "2.5.10"
@@ -402,8 +403,10 @@ def capabilities_payload() -> dict:
         "remote_access": {"enabled": False, "status": "not_configured",
             "reason": "No authenticated pairing, remote connector or cloud relay is implemented."},
         "device_management": False,
-        "limits": {"max_discovery_prefix": 21, "max_discovery_hosts": 2046,
-            "max_monitor_targets": 100, "max_inventory_sources": 12,
+        "limits": {"max_single_scan_prefix": 21, "max_single_scan_hosts": 2046,
+            "max_discovery_scope_addresses": 1000000, "max_discovery_scope_networks": 256,
+            "max_parallel_discovery_jobs": 2, "max_monitor_targets_per_request": 100,
+            "max_inventory_sources": 12,
             "max_rows_per_source": 2048},
         "security": {"bind_address": "127.0.0.1", "remote_access": False,
             "vendor_adapters": "read_only", "credential_storage": "none"}
@@ -460,13 +463,17 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/local-networks":
             networks = detect_local_networks()
             return self.send_json(200, {"networks": networks, "count": len(networks), "auto_scan_available": len(networks) == 1})
+        if self.path.startswith("/discover/jobs/"):
+            job_id = self.path.rsplit("/", 1)[-1]
+            job = get_discovery_job(job_id)
+            return self.send_json(200, job) if job else self.send_json(404, {"error": "Discovery job not found."})
         self.send_json(404, {"error": "Not found"})
     def do_POST(self):
         if not self.host_allowed(): return
         origin = self.headers.get("Origin", "")
         if not validate_agent_origin(origin):
             return self.send_json(403, {"error": "A trusted NETSORA UI Origin is required."})
-        if self.path not in ("/discover", "/monitor", "/ping", "/speedtest", "/attendance/detect", "/routeros/inventory", "/unifi/inventory", "/snmpv3/inventory", "/snmpv2c/inventory", "/inventory/merge", "/profiles/validate", "/credentials/save", "/credentials/load", "/credentials/delete", "/management/propose", "/management/execute"):
+        if self.path not in ("/discover", "/discover/start", "/discover/cancel", "/monitor", "/ping", "/speedtest", "/attendance/detect", "/routeros/inventory", "/unifi/inventory", "/snmpv3/inventory", "/snmpv2c/inventory", "/inventory/merge", "/profiles/validate", "/credentials/save", "/credentials/load", "/credentials/delete", "/management/propose", "/management/execute"):
             return self.send_json(404, {"error": "Not found"})
         try:
             raw_size = self.headers.get("Content-Length")
@@ -535,6 +542,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(200, {"devices": devices, "count": len(devices),
                     "source_count": len(sources), "deduplication": "MAC then private IPv4",
                     "read_only": True, "timestamp": int(time.time())})
+            if self.path == "/discover/start":
+                job = start_discovery_job(data.get("cidrs"), discover)
+                return self.send_json(202, job)
+            if self.path == "/discover/cancel":
+                job = cancel_discovery_job(str(data.get("job_id", "")))
+                return self.send_json(200, job) if job else self.send_json(404, {"error": "Discovery job not found."})
             if self.path == "/monitor":
                 results = monitor_targets(data.get("ips"))
                 return self.send_json(200, {"devices": results, "count": len(results), "timestamp": int(time.time())})
