@@ -121,7 +121,7 @@ jobs:
           python -m pip install -r agent/requirements.txt -r agent/requirements-snmpv3.txt pyinstaller
       - name: Package Windows Agent
         run: |
-          pyinstaller --noconfirm --clean --onedir --console --name NETSORA-Agent --paths agent --hidden-import routeros --hidden-import device_registry --hidden-import unifi --hidden-import snmpv3 --hidden-import credential_vault --collect-submodules pysnmp agent/netsora_agent.py
+          pyinstaller --noconfirm --clean --onedir --console --name NETSORA-Agent --paths agent --hidden-import routeros --hidden-import device_registry --hidden-import unifi --hidden-import snmpv3 --hidden-import credential_vault --hidden-import management_actions --collect-submodules pysnmp agent/netsora_agent.py
       - name: Include launch and safety guide
         shell: pwsh
         run: |
