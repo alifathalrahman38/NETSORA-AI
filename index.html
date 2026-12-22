@@ -867,10 +867,10 @@ document.getElementById('mgmtPreviewBtn').addEventListener('click',async()=>{
   activeManagementProposalId=proposal.proposal_id;
   const card=document.createElement('div');card.className='device';card.style.display='block';
   const title=document.createElement('b');title.textContent=proposal.title+' · '+proposal.target;card.append(title);
-  const details=document.createElement('div');details.className='device-meta';details.textContent=proposal.description+' التغيير: '+proposal.change.before+' ← '+proposal.change.after+'. التراجع المتاح: '+proposal.rollback.value+'. صلاحية الموافقة '+proposal.expires_in_seconds+' ثانية.';card.append(details);
+  const details=document.createElement('div');details.className='device-meta';details.textContent=proposal.description+' التغيير: '+'القيمة الحالية: '+proposal.change.before+'. القيمة الجديدة: '+proposal.change.after+'. التراجع إلى: '+proposal.rollback.value+'. صلاحية الموافقة '+proposal.expires_in_seconds+' ثانية.';card.append(details);
   const approve=document.createElement('button');approve.className='btn primary';approve.type='button';approve.textContent='موافقة وتنفيذ التغيير';
   approve.addEventListener('click',async()=>{
-   if(!activeManagementProposalId||!confirm('هل توافق على تنفيذ هذا التغيير على '+proposal.target+'؟\n\n'+proposal.change.before+' ← '+proposal.change.after+'\n\nسيتم التحقق من النتيجة بعد التنفيذ.'))return;
+   if(!activeManagementProposalId||!confirm('هل توافق على تنفيذ هذا التغيير على '+proposal.target+'؟\n\n'+'القيمة الحالية: '+proposal.change.before+'\nالقيمة الجديدة: '+proposal.change.after+'\n\nسيتم التحقق من النتيجة بعد التنفيذ.'))return;
    approve.disabled=true;
    try{
     const freshLogin=await getRouterCredentialsForManagement();
