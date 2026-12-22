@@ -252,6 +252,153 @@ public class MainActivity extends Activity {
             return readRouterReply(socket);
         }
 
+        private JSONArray routerRowsToJson(List<Map<String, String>> rows) throws Exception {
+            JSONArray array = new JSONArray();
+            for (Map<String, String> row : rows) {
+                JSONObject item = new JSONObject();
+                for (Map.Entry<String, String> entry : row.entrySet())
+                    item.put(entry.getKey(), entry.getValue());
+                array.put(item);
+            }
+            return array;
+        }
+
+        private long routerLong(Map<String, String> row, String key) {
+            try { return Long.parseLong(row == null ? "" : row.get(key)); }
+            catch (Exception ignored) { return 0L; }
+        }
+
+        @JavascriptInterface public String routerosReadInventory(String host, String username, String password) {
+            try (SSLSocket socket = connectRouterApiSsl(host, username, password)) {
+                List<Map<String, String>> identity = routerRead(socket, "/system/identity/print");
+                List<Map<String, String>> resource = routerRead(socket, "/system/resource/print");
+                List<Map<String, String>> board = routerRead(socket, "/system/routerboard/print");
+                List<Map<String, String>> interfaces = routerRead(socket, "/interface/print");
+                List<Map<String, String>> addresses = routerRead(socket, "/ip/address/print");
+                List<Map<String, String>> routes = routerRead(socket, "/ip/route/print");
+                List<Map<String, String>> services = routerRead(socket, "/ip/service/print");
+                List<Map<String, String>> arp = routerRead(socket, "/ip/arp/print");
+                List<Map<String, String>> leases = routerRead(socket, "/ip/dhcp-server/lease/print");
+                List<Map<String, String>> neighbors = routerRead(socket, "/ip/neighbor/print");
+                List<Map<String, String>> bridgeHosts = routerRead(socket, "/interface/bridge/host/print");
+                List<Map<String, String>> bridgePorts = routerRead(socket, "/interface/bridge/port/print");
+
+                JSONObject router = new JSONObject();
+                router.put("identity", routerRowsToJson(identity));
+                router.put("resource", routerRowsToJson(resource));
+                router.put("routerboard", routerRowsToJson(board));
+                router.put("interfaces", routerRowsToJson(interfaces));
+                router.put("addresses", routerRowsToJson(addresses));
+                router.put("routes", routerRowsToJson(routes));
+                router.put("services", routerRowsToJson(services));
+                router.put("arp", routerRowsToJson(arp));
+                router.put("dhcp_leases", routerRowsToJson(leases));
+                router.put("neighbors", routerRowsToJson(neighbors));
+                router.put("bridge_hosts", routerRowsToJson(bridgeHosts));
+                router.put("bridge_ports", routerRowsToJson(bridgePorts));
+                String version = resource.isEmpty() ? "" : routerMapValue(resource.get(0), "version", "");
+                router.put("routeros_family", version.startsWith("7") ? "7" : (version.startsWith("6.49") ? "6.49" : "unknown"));
+                router.put("devices", arp.length() + leases.length());
+
+                JSONArray devices = new JSONArray();
+                Map<String, JSONObject> byIp = new HashMap<>();
+                for (Map<String, String> row : arp) {
+                    String ip = row.get("address");
+                    if (ip == null || ip.isEmpty()) continue;
+                    JSONObject item = new JSONObject();
+                    item.put("ip", ip); item.put("mac", routerMapValue(row, "mac-address", ""));
+                    item.put("interface", routerMapValue(row, "interface", ""));
+                    item.put("hostname", ""); item.put("source", "ARP");
+                    item.put("reachable", "true".equals(row.get("complete")));
+                    byIp.put(ip, item);
+                }
+                for (Map<String, String> row : leases) {
+                    String ip = row.get("address");
+                    if (ip == null || ip.isEmpty()) continue;
+                    JSONObject item = byIp.get(ip);
+                    if (item == null) {
+                        item = new JSONObject(); item.put("ip", ip);
+                        item.put("mac", routerMapValue(row, "mac-address", ""));
+                        item.put("interface", routerMapValue(row, "interface", ""));
+                        item.put("hostname", routerMapValue(row, "host-name", ""));
+                        item.put("source", "DHCP"); item.put("reachable", "bound".equals(row.get("status")));
+                        byIp.put(ip, item);
+                    } else {
+                        if (item.optString("mac", "").isEmpty()) item.put("mac", routerMapValue(row, "mac-address", ""));
+                        if (item.optString("hostname", "").isEmpty()) item.put("hostname", routerMapValue(row, "host-name", ""));
+                        item.put("source", "ARP + DHCP");
+                    }
+                    item.put("lease_status", routerMapValue(row, "status", ""));
+                }
+                for (Map<String, String> row : neighbors) {
+                    String ip = routerMapValue(row, "address", "");
+                    JSONObject item = byIp.get(ip);
+                    if (item != null) {
+                        item.put("neighbor_identity", routerMapValue(row, "identity", ""));
+                        item.put("neighbor_platform", routerMapValue(row, "platform", ""));
+                        item.put("neighbor_board", routerMapValue(row, "board", ""));
+                        item.put("neighbor_version", routerMapValue(row, "version", ""));
+                        if (item.optString("hostname", "").isEmpty()) item.put("hostname", routerMapValue(row, "identity", ""));
+                        item.put("source", item.optString("source", "") + " + Neighbor discovery");
+                    }
+                }
+                devices = new JSONArray();
+                for (JSONObject item : byIp.values()) devices.put(item);
+                JSONArray trafficInterfaces = new JSONArray();
+                JSONArray portInventory = new JSONArray();
+                for (Map<String, String> row : interfaces) {
+                    String name = routerMapValue(row, "name", "");
+                    long rx = routerLong(row, "rx-byte"), tx = routerLong(row, "tx-byte");
+                    if (row.containsKey("rx-byte") || row.containsKey("tx-byte")) {
+                        JSONObject counter = new JSONObject();
+                        counter.put("name", name); counter.put("type", routerMapValue(row, "type", ""));
+                        counter.put("running", routerMapValue(row, "running", ""));
+                        counter.put("disabled", routerMapValue(row, "disabled", ""));
+                        counter.put("mac_address", routerMapValue(row, "mac-address", ""));
+                        counter.put("mtu", routerMapValue(row, "mtu", ""));
+                        counter.put("comment", routerMapValue(row, "comment", ""));
+                        counter.put("rx_bytes", rx); counter.put("tx_bytes", tx);
+                        trafficInterfaces.put(counter);
+                    }
+                    String bridge = "", pvid = "", hw = "";
+                    for (Map<String, String> configured : bridgePorts) if (name.equals(configured.get("interface"))) {
+                        bridge = routerMapValue(configured, "bridge", "");
+                        pvid = routerMapValue(configured, "pvid", "");
+                        hw = routerMapValue(configured, "hw", "");
+                        break;
+                    }
+                    int learned = 0;
+                    for (Map<String, String> learnedHost : bridgeHosts)
+                        if (name.equals(learnedHost.get("on-interface"))) learned++;
+                    JSONObject port = new JSONObject();
+                    port.put("name", name); port.put("type", routerMapValue(row, "type", ""));
+                    port.put("running", routerMapValue(row, "running", ""));
+                    port.put("disabled", routerMapValue(row, "disabled", ""));
+                    port.put("mac_address", routerMapValue(row, "mac-address", ""));
+                    port.put("mtu", routerMapValue(row, "mtu", ""));
+                    port.put("comment", routerMapValue(row, "comment", ""));
+                    port.put("bridge", bridge); port.put("pvid", pvid); port.put("hw_offload", hw);
+                    port.put("learned_mac_count", learned); port.put("rx_bytes", rx); port.put("tx_bytes", tx);
+                    portInventory.put(port);
+                }
+                JSONObject traffic = new JSONObject();
+                traffic.put("source", "RouterOS interface counters"); traffic.put("unit", "bytes");
+                traffic.put("sampled_at", System.currentTimeMillis() / 1000.0);
+                traffic.put("rate_available", false); traffic.put("interfaces", trafficInterfaces);
+                traffic.put("note", "تُحسب Mbps من فرق عينتين زمنيتين.");
+                JSONObject result = new JSONObject();
+                result.put("router", router); result.put("devices", devices);
+                result.put("canonical_devices", devices); result.put("device_count", devices.length());
+                result.put("port_inventory", portInventory); result.put("port_count", portInventory.length());
+                result.put("traffic", traffic); result.put("host", host);
+                result.put("transport", "API-SSL"); result.put("read_only", true);
+                result.put("credential_storage", "Android Keystore فقط عند اختيار الحفظ");
+                return result.toString();
+            } catch (Exception e) {
+                return managementError("تعذر قراءة RouterOS عبر API-SSL. تحقق من الصلاحيات وثقة الشهادة واتصال الهاتف بالشبكة.");
+            }
+        }
+
         private void routerSetIdentity(SSLSocket socket, String name) throws Exception {
             List<String> words = new ArrayList<>();
             words.add("/system/identity/set"); words.add("=name=" + name);
