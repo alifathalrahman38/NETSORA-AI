@@ -87,8 +87,8 @@ function init(){
    status.textContent='جارٍ تحليل '+data.history.length+' قراءة تاريخية...';
    if(typeof window.agentRequest!=='function')throw new Error('واجهة الاتصال بالـ Agent غير متاحة.');
    let result,localFallback=false;
-   try{result=await window.agentRequest('/ai/anomalies',{method:'POST',timeoutMs:30000,body:JSON.stringify({history:data.history,min_samples:5})})}
-   catch(error){if(!window.NetsoraNative)throw error;result=localAnomalies(data.history);localFallback=true}
+   if(window.NetsoraNative){result=localAnomalies(data.history);localFallback=true}
+   else result=await window.agentRequest('/ai/anomalies',{method:'POST',timeoutMs:30000,body:JSON.stringify({history:data.history,min_samples:5})})
    const summary=document.createElement('div');summary.className='netsora-ai-summary';
    summary.textContent=result.anomalies&&result.anomalies.length?'تم رصد '+result.anomalies.length+' تغيرات تستحق المراجعة.':'لم يظهر انحراف واضح في القراءات المتاحة.';
    output.append(summary);
@@ -112,8 +112,8 @@ function init(){
    status.textContent='جارٍ تحليل '+data.devices.length+' جهازاً عبر NETSORA Local Agent...';
    if(typeof window.agentRequest!=='function')throw new Error('واجهة الاتصال بالـ Agent غير متاحة في هذه الجلسة.');
    let result,localFallback=false;
-   try{result=await window.agentRequest('/ai/diagnose',{method:'POST',timeoutMs:30000,body:JSON.stringify(data)})}
-   catch(error){if(!window.NetsoraNative)throw error;result=localDiagnose(data);localFallback=true}
+   if(window.NetsoraNative){result=localDiagnose(data);localFallback=true}
+   else result=await window.agentRequest('/ai/diagnose',{method:'POST',timeoutMs:30000,body:JSON.stringify(data)})
    renderResult(result,output);
    status.textContent=(localFallback?'اكتمل التشخيص المحلي على الهاتف':'اكتمل التشخيص عبر Agent')+'. تمت قراءة '+data.devices.length+' سجل جهاز؛ لم يتم تغيير أي إعداد.';
   }catch(error){status.textContent='تعذر تشغيل التشخيص الذكي: '+(error&&error.message?error.message:String(error))+' — تأكد من تشغيل NETSORA Local Agent على الجهاز المتصل بالشبكة.'}
