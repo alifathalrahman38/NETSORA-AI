@@ -14,7 +14,7 @@ from adapter_framework import DEFAULT_REGISTRY
 from deployment_profiles import validate_profile
 from credential_vault import CredentialVault, VaultUnavailable
 from management_actions import management_catalog, propose_routeros_action, execute_approved_action
-from ai_diagnostics import diagnose as ai_diagnose
+from ai_diagnostics import diagnose as ai_diagnose, detect_anomalies as ai_detect_anomalies
 from large_scale_discovery import start_discovery_job, get_discovery_job, cancel_discovery_job
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit, parse_qs
@@ -481,7 +481,7 @@ class Handler(BaseHTTPRequestHandler):
         origin = self.headers.get("Origin", "")
         if not validate_agent_origin(origin):
             return self.send_json(403, {"error": "A trusted NETSORA UI Origin is required."})
-        if self.path not in ("/discover", "/discover/start", "/discover/cancel", "/monitor", "/ping", "/speedtest", "/attendance/detect", "/routeros/inventory", "/unifi/inventory", "/snmpv3/inventory", "/snmpv2c/inventory", "/inventory/merge", "/profiles/validate", "/credentials/save", "/credentials/load", "/credentials/delete", "/management/propose", "/management/execute", "/ai/diagnose"):
+        if self.path not in ("/discover", "/discover/start", "/discover/cancel", "/monitor", "/ping", "/speedtest", "/attendance/detect", "/routeros/inventory", "/unifi/inventory", "/snmpv3/inventory", "/snmpv2c/inventory", "/inventory/merge", "/profiles/validate", "/credentials/save", "/credentials/load", "/credentials/delete", "/management/propose", "/management/execute", "/ai/diagnose", "/ai/anomalies"):
             return self.send_json(404, {"error": "Not found"})
         try:
             raw_size = self.headers.get("Content-Length")
@@ -499,6 +499,9 @@ class Handler(BaseHTTPRequestHandler):
             data = json.loads(raw_body or b"{}")
             if not isinstance(data, dict):
                 return self.send_json(400, {"error": "JSON request body must be an object."})
+            if self.path == "/ai/anomalies":
+                result = ai_detect_anomalies(data.get("history", []), data.get("min_samples", 5))
+                return self.send_json(200, result)
             if self.path == "/ai/diagnose":
                 result = ai_diagnose(data)
                 return self.send_json(200, result)
