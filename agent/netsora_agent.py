@@ -355,7 +355,7 @@ def capabilities_payload() -> dict:
     """Advertise only capabilities that are implemented in this local Agent."""
     return {
         "discovery": ["icmp", "arp", "reverse_dns", "tcp_fingerprint",
-                       "onvif_ws_discovery", "ssdp", "snmpv3_identity"],
+                       "onvif_ws_discovery", "ssdp", "snmpv3_identity", "detailed_icmp_ping", "cloudflare_speedtest", "attendance_fingerprint"],
         "adapter_framework": {
             "registry": "adapter_framework.py",
             "mode": "read_only",
