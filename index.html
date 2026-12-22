@@ -848,6 +848,130 @@ document.getElementById('startDiscovery').addEventListener('click',async()=>{
  }catch(e){log.textContent='تعذر إكمال الفحص: '+e.message+'. تأكد من تشغيل إصدار Agent الذي يدعم مهام الفحص المجزأ.'}
  finally{btn.disabled=false}
 });
+
+async function credentialVaultRequest(action,id,credential){
+ return agentRequest('/credentials/'+action,{method:'POST',timeoutMs:15000,body:JSON.stringify({id,credential})});
+}
+function setupCredentialVault(service,hostId,fieldIds,anchorId,logId){
+ const anchor=document.getElementById(anchorId),log=document.getElementById(logId);if(!anchor)return null;
+ const wrap=document.createElement('div');wrap.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin-top:9px';
+ const make=(label,fn)=>{const b=document.createElement('button');b.type='button';b.className='btn';b.textContent=label;b.addEventListener('click',fn);wrap.appendChild(b)};
+ const key=()=>service+':'+document.getElementById(hostId).value.trim();
+ const native=()=>window.NetsoraNative&&typeof NetsoraNative.saveCredential==='function';
+ make('حفظ بيانات الدخول مشفرة',async()=>{
+  const host=document.getElementById(hostId).value.trim(),data={};
+  fieldIds.forEach(id=>data[id]=document.getElementById(id).value);
+  if(!host||fieldIds.some(id=>!data[id])){log.textContent='أكمل بيانات الجهاز والاعتماد قبل الحفظ.';return}
+  try{
+   if(native()){const result=NetsoraNative.saveCredential(key(),JSON.stringify(data));if(result!=='saved')throw new Error('vault save failed')}
+   else await credentialVaultRequest('save',key(),data);
+   log.textContent=native()?'تم حفظ بيانات الدخول مشفرة داخل Android Keystore.':'تم حفظ بيانات الدخول مشفرة بحماية Windows DPAPI.';
+  }catch(e){log.textContent='تعذر الحفظ المشفر. تحقق من تشغيل Agent على Windows أو مساحة Android الآمنة.'}
+ });
+ make('استعادة المحفوظ',async()=>{
+  try{
+   let data;
+   if(native()){const raw=NetsoraNative.loadCredential(key());if(!raw)throw new Error('not found');data=JSON.parse(raw)}
+   else{const result=await credentialVaultRequest('load',key());data=result.credential}
+   fieldIds.forEach(id=>{if(data[id]!==undefined)document.getElementById(id).value=data[id]});
+   log.textContent='تمت استعادة بيانات الدخول من المخزن المشفر.';
+  }catch(e){log.textContent='لا توجد بيانات محفوظة أو تعذر فك تشفيرها.'}
+ });
+ make('حذف المحفوظ',async()=>{
+  if(!confirm('حذف بيانات الدخول المشفرة لهذا الجهاز؟'))return;
+  try{
+   if(native()){if(!NetsoraNative.deleteCredential(key()))throw new Error('delete failed')}
+   else await credentialVaultRequest('delete',key());
+   log.textContent='تم حذف بيانات الدخول المحفوظة.';
+  }catch(e){log.textContent='تعذر حذف سجل بيانات الدخول.'}
+ });
+ anchor.parentNode.insertBefore(wrap,anchor.nextSibling);return wrap;
+}
+setupCredentialVault('routeros','routerHost',['routerUser','routerPassword'],'connectRouter','routerLog');
+setupCredentialVault('unifi','unifiHost',['unifiUser','unifiPassword'],'connectUnifi','unifiLog');
+const snmpV3Vault=setupCredentialVault('snmpv3','snmpHost',['snmpUser','snmpAuth','snmpPriv'],'scanSnmp','snmpLog');
+const snmpV2Vault=setupCredentialVault('snmpv2c','snmpHost',['snmpCommunity'],'scanSnmp','snmpLog');
+function syncCredentialVaultMode(){if(!snmpV3Vault||!snmpV2Vault)return;const v2=document.getElementById('snmpMode').value==='v2c';snmpV3Vault.style.display=v2?'none':'flex';snmpV2Vault.style.display=v2?'flex':'none'}
+document.getElementById('snmpMode').addEventListener('change',syncCredentialVaultMode);
+syncCredentialVaultMode();
+
+function syncManagementFields(){
+ const rename=document.getElementById('mgmtAction').value==='routeros.identity.rename';
+ document.getElementById('mgmtNameWrap').style.display=rename?'block':'none';
+ document.getElementById('mgmtInterfaceWrap').style.display=rename?'none':'block';
+ document.getElementById('mgmtCommentWrap').style.display=rename?'none':'block';
+}
+document.getElementById('mgmtAction').addEventListener('change',syncManagementFields);
+syncManagementFields();
+async function getRouterCredentialsForManagement(){
+ const host=document.getElementById('routerHost').value.trim();
+ let username=document.getElementById('routerUser').value.trim();
+ let password=document.getElementById('routerPassword').value;
+ if(!host)throw new Error('أدخل عنوان الراوتر أولاً.');
+ if(!password){
+  const id='routeros:'+host;
+  try{
+   let data;
+   if(window.NetsoraNative&&typeof NetsoraNative.loadCredential==='function'){
+    const raw=NetsoraNative.loadCredential(id);if(!raw)throw new Error('missing');data=JSON.parse(raw);
+   }else{const result=await credentialVaultRequest('load',id);data=result.credential}
+   if(!username)username=String(data.routerUser||'');
+   password=String(data.routerPassword||'');
+   if(username)document.getElementById('routerUser').value=username;
+   if(password)document.getElementById('routerPassword').value=password;
+  }catch(e){throw new Error('أدخل كلمة المرور أو استعدها من الخزنة المشفرة قبل المتابعة.')}
+ }
+ if(!username||!password)throw new Error('اسم المستخدم وكلمة المرور مطلوبان.');
+ return {host,username,password};
+}
+let activeManagementProposalId='';
+document.getElementById('mgmtPreviewBtn').addEventListener('click',async()=>{
+ const button=document.getElementById('mgmtPreviewBtn'),log=document.getElementById('mgmtLog'),box=document.getElementById('mgmtPreview');
+ box.innerHTML='';activeManagementProposalId='';
+ try{
+  const login=await getRouterCredentialsForManagement(),action=document.getElementById('mgmtAction').value;
+  const params=action==='routeros.identity.rename'
+   ?{name:document.getElementById('mgmtNewName').value.trim()}
+   :{interface:document.getElementById('mgmtInterface').value.trim(),comment:document.getElementById('mgmtComment').value.trim()};
+  button.disabled=true;log.textContent='جارٍ التحقق من القيمة الحالية وإعداد معاينة فقط...';
+  let proposal;
+  if(window.NetsoraNative&&typeof NetsoraNative.routerosManagementPreview==='function'){
+   const raw=NetsoraNative.routerosManagementPreview(login.host,login.username,login.password,action,params.name||'',params.interface||'',params.comment||'');
+   proposal=JSON.parse(raw);
+  }else{
+   proposal=await agentRequest('/management/propose',{method:'POST',timeoutMs:20000,body:JSON.stringify({...login,action,params})});
+  }
+  if(proposal.error)throw new Error(proposal.error);
+  activeManagementProposalId=proposal.proposal_id;
+  const card=document.createElement('div');card.className='device';card.style.display='block';
+  const title=document.createElement('b');title.textContent=proposal.title+' · '+proposal.target;card.append(title);
+  const details=document.createElement('div');details.className='device-meta';
+  details.textContent=proposal.description+' القيمة الحالية: '+proposal.change.before+'. القيمة الجديدة: '+proposal.change.after+'. التراجع إلى: '+proposal.rollback.value+'. صلاحية الموافقة '+proposal.expires_in_seconds+' ثانية.';
+  card.append(details);
+  const approve=document.createElement('button');approve.className='btn primary';approve.type='button';approve.textContent='موافقة وتنفيذ التغيير';
+  approve.addEventListener('click',async()=>{
+   if(!activeManagementProposalId||!confirm('هل توافق على تنفيذ هذا التغيير على '+proposal.target+'؟\n\nالقيمة الحالية: '+proposal.change.before+'\nالقيمة الجديدة: '+proposal.change.after+'\n\nسيتم التحقق من النتيجة بعد التنفيذ.'))return;
+   approve.disabled=true;
+   try{
+    const freshLogin=await getRouterCredentialsForManagement();let result;
+    if(window.NetsoraNative&&typeof NetsoraNative.routerosManagementExecute==='function'){
+     result=JSON.parse(NetsoraNative.routerosManagementExecute(activeManagementProposalId,freshLogin.host,freshLogin.username,freshLogin.password));
+    }else{
+     result=await agentRequest('/management/execute',{method:'POST',timeoutMs:30000,body:JSON.stringify({proposal_id:activeManagementProposalId,...freshLogin})});
+    }
+    if(result.error)throw new Error(result.error);
+    activeManagementProposalId='';document.getElementById('routerPassword').value='';
+    log.textContent=result.verified?'تم تنفيذ التغيير والتحقق منه بقراءة الراوتر. أعد قراءة معلومات الراوتر لتحديث اللوحة.':'لم يتم تأكيد نجاح التغيير؛ راجع حالة الراوتر.';
+    approve.textContent='تم التنفيذ والتحقق';approve.disabled=true;
+   }catch(e){
+    activeManagementProposalId='';document.getElementById('routerPassword').value='';
+    log.textContent='تعذر تنفيذ الإجراء أو التحقق منه: '+e.message;approve.disabled=true;
+   }
+  });
+  card.append(approve);box.append(card);log.textContent='هذه معاينة فقط. لم يتغير أي إعداد حتى الآن.';
+ }catch(e){activeManagementProposalId='';log.textContent='تعذر إعداد المعاينة: '+e.message}
+ finally{button.disabled=false}
+});
 document.getElementById('connectRouter').addEventListener('click',async()=>{const host=document.getElementById('routerHost').value.trim(),username=document.getElementById('routerUser').value.trim(),password=document.getElementById('routerPassword').value,port=Number(document.getElementById('routerPort').value||8729),log=document.getElementById('routerLog'),box=document.getElementById('routerInfo'),btn=document.getElementById('connectRouter');box.innerHTML='';if(!host||!username||!password||!Number.isInteger(port)||port!==8729){log.textContent='أدخل IP الراوتر واسم المستخدم وكلمة المرور. الاتصال محصور في منفذ API-SSL الآمن 8729.';return}btn.disabled=true;log.textContent='جارٍ الاتصال المشفر وقراءة معلومات الراوتر...';try{let r;if(window.NetsoraNative&&typeof NetsoraNative.routerosReadInventory==='function'){r=JSON.parse(NetsoraNative.routerosReadInventory(host,username,password));if(r.error)throw new Error(r.error)}else{r=await agentRequest('/routeros/inventory',{method:'POST',timeoutMs:45000,body:JSON.stringify({host,username,password,port})})}const traffic=r.traffic||{},sample={at:Number(traffic.sampled_at||Date.now()/1000),interfaces:traffic.interfaces||[]};if(previousTrafficSample&&sample.at>previousTrafficSample.at){const old=new Map(previousTrafficSample.interfaces.map(x=>[x.name,x]));let rx=0,tx=0,valid=0;sample.interfaces.forEach(x=>{const p=old.get(x.name);if(p&&x.rx_bytes>=p.rx_bytes&&x.tx_bytes>=p.tx_bytes){rx+=x.rx_bytes-p.rx_bytes;tx+=x.tx_bytes-p.tx_bytes;valid++}});if(valid){const seconds=sample.at-previousTrafficSample.at;latestTrafficRates={rxMbps:rx*8/seconds/1000000,txMbps:tx*8/seconds/1000000,source:'RouterOS API-SSL',interfaces:valid,at:sample.at};renderHomeInsights()}}previousTrafficSample=sample;log.textContent='تم الاتصال. جارٍ أخذ عينة ثانية بعد 3 ثوانٍ لحساب السرعة الفعلية...';await new Promise(resolve=>setTimeout(resolve,3000));let r2;if(window.NetsoraNative&&typeof NetsoraNative.routerosReadInventory==='function'){r2=JSON.parse(NetsoraNative.routerosReadInventory(host,username,password));if(r2.error)throw new Error(r2.error)}else{r2=await agentRequest('/routeros/inventory',{method:'POST',timeoutMs:45000,body:JSON.stringify({host,username,password,port})})}const t2=r2.traffic||{},sample2={at:Number(t2.sampled_at||Date.now()/1000),interfaces:t2.interfaces||[]};const oldCounters=new Map(sample.interfaces.map(x=>[x.name,x]));let rxDelta=0,txDelta=0,validInterfaces=0;sample2.interfaces.forEach(x=>{const p=oldCounters.get(x.name);if(p&&x.rx_bytes>=p.rx_bytes&&x.tx_bytes>=p.tx_bytes){rxDelta+=x.rx_bytes-p.rx_bytes;txDelta+=x.tx_bytes-p.tx_bytes;validInterfaces++}});const elapsed=sample2.at-sample.at;if(validInterfaces&&elapsed>0){latestTrafficRates={rxMbps:rxDelta*8/elapsed/1000000,txMbps:txDelta*8/elapsed/1000000,source:'RouterOS API-SSL',interfaces:validInterfaces,at:sample2.at};saveTrafficRate(latestTrafficRates);renderHomeInsights();log.textContent='تم الاتصال وقياس حركة '+validInterfaces+' واجهة خلال '+elapsed.toFixed(1)+' ثانية.'}previousTrafficSample=sample2;latestPortRates={};const firstPorts=new Map((r.port_inventory||[]).map(p=>[p.name,p]));(r2.port_inventory||[]).forEach(p=>{const before=firstPorts.get(p.name),seconds=sample2.at-sample.at;if(before&&seconds>0&&Number.isFinite(Number(p.rx_bytes))&&Number.isFinite(Number(p.tx_bytes))&&Number(p.rx_bytes)>=Number(before.rx_bytes)&&Number(p.tx_bytes)>=Number(before.tx_bytes)){latestPortRates[p.name]={rxMbps:(Number(p.rx_bytes)-Number(before.rx_bytes))*8/seconds/1000000,txMbps:(Number(p.tx_bytes)-Number(before.tx_bytes))*8/seconds/1000000}}});checkPortThresholds(latestPortRates);renderPortAlerts();const data=r.router||{},identity=(data.identity&&data.identity[0])||{},resource=(data.resource&&data.resource[0])||{},board=(data.routerboard&&data.routerboard[0])||{};log.textContent='تم الاتصال بنجاح عبر API-SSL. وضع القراءة فقط؛ لم يتم تغيير أي إعداد.';const routerRows=canonicalAdapterAssets(r,'MikroTik',host)||adapterAssets(r,'MikroTik',host);mergeAssets(routerRows);try{const unified=await syncUnifiedInventory('routeros',routerRows);log.textContent+=' وتم توحيد '+unified.count+' جهازاً من '+unified.source_count+' مصدر.'}catch(regErr){log.textContent+=' تعذر تحديث سجل الدمج المركزي: '+regErr.message}const rows=[['اسم الراوتر',identity.name||'غير متاح'],['إصدار RouterOS',resource.version||'غير متاح'],['المعمارية',resource['architecture-name']||'غير متاح'],['الموديل',board.model||'غير متاح'],['الرقم التسلسلي',board['serial-number']||'غير متاح'],['مدة التشغيل',resource.uptime||'غير متاح'],['المعالج',resource['cpu']||'غير متاح'],['عائلة RouterOS',data.routeros_family||'غير محدد'],['الواجهات',String((data.interfaces||[]).length)],['عناوين IP',String((data.addresses||[]).length)],['المسارات',String((data.routes||[]).length)],['أجهزة ARP/DHCP',String((data.devices||[]).length)],['جيران MNDP/LLDP',String(data.neighbor_count||0)],['سجلات Bridge MAC',String(data.bridge_host_count||0)],['منافذ Bridge',String((data.bridge_ports||[]).length)]];rows.forEach(([k,v])=>{const el=document.createElement('div');el.className='device';const a=document.createElement('span');a.textContent=k;const b=document.createElement('b');b.textContent=v;el.append(a,b);box.append(el)});const details=[['تفاصيل الواجهات',(data.interfaces||[]).map(x=>(x.name||'?')+' — '+(x.type||'نوع غير محدد')+(x.disabled==='true'?' — معطلة':''))],['عناوين IP',(data.addresses||[]).map(x=>(x.address||'?')+' على '+(x.interface||'?'))],['المسارات',(data.routes||[]).slice(0,30).map(x=>(x['dst-address']||'مسار')+' عبر '+(x.gateway||'?'))],['الأجهزة المتصلة من ARP/DHCP',(data.devices||[]).slice(0,500).map(x=>(x.ip||'?')+' · '+(x.mac||'MAC غير متاح')+' · '+(x.hostname||'اسم غير معروف')+' · '+(x.interface||'واجهة غير معروفة')+' · '+(x.source||'')+' · '+(x.device_type||x.neighbor_platform||x.neighbor_board||'')+' · '+(x.classification_confidence?'ثقة التصنيف '+Math.round(x.classification_confidence*100)+'%':'')+' · '+(x.bridge_port?'منفذ السويتش: '+x.bridge_port:'')+' · '+(x.vlan_id?'VLAN '+x.vlan_id:'')+' · '+(x.bridge_port_pvid?'PVID '+x.bridge_port_pvid:''))],['منافذ Bridge',(data.bridge_ports||[]).slice(0,200).map(x=>(x.interface||'?')+' · Bridge '+(x.bridge||'?')+' · PVID '+(x.pvid||'?')+' · '+(x.disabled==='true'?'معطل':'مفعّل'))]];details.forEach(([heading,items])=>{const wrap=document.createElement('div');wrap.className='device';wrap.style.display='block';const title=document.createElement('b');title.textContent=heading+' ('+items.length+')';wrap.append(title);items.forEach(value=>{const line=document.createElement('div');line.className='device-meta';line.textContent=value;wrap.append(line)});if(!items.length){const line=document.createElement('div');line.className='device-meta';line.textContent='لا توجد بيانات';wrap.append(line)}box.append(wrap)});
 const portRows=Array.isArray(r.port_inventory)?r.port_inventory:[];
 const portWrap=document.createElement('div');portWrap.className='device';portWrap.style.display='block';
