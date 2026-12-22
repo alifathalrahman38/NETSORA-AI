@@ -159,8 +159,10 @@ public class MainActivity extends Activity {
             if (first < 0) throw new IOException("Router closed the API-SSL connection.");
             if (first < 0x80) return first;
             if (first < 0xC0) return ((first & 0x3F) << 8) | readRouterExact(in, 1)[0] & 0xFF;
-            if (first < 0xE0) return ((first & 0x1F) << 16) | ((readRouterExact(in, 2)[0] & 0xFF) << 8)
-                    | (readRouterExactLast(in, 1) & 0xFF);
+            if (first < 0xE0) {
+                byte[] rest = readRouterExact(in, 2);
+                return ((first & 0x1F) << 16) | ((rest[0] & 0xFF) << 8) | (rest[1] & 0xFF);
+            }
             if (first < 0xF0) {
                 byte[] rest = readRouterExact(in, 3);
                 return ((first & 0x0F) << 24) | ((rest[0] & 0xFF) << 16)
@@ -180,11 +182,6 @@ public class MainActivity extends Activity {
                 offset += n;
             }
             return data;
-        }
-
-        private int readRouterExactLast(InputStream in, int count) throws Exception {
-            byte[] data = readRouterExact(in, count);
-            return data[count - 1] & 0xFF;
         }
 
         private List<String> readRouterSentence(SSLSocket socket) throws Exception {
@@ -245,6 +242,11 @@ public class MainActivity extends Activity {
             }
         }
 
+        private String routerMapValue(Map<String, String> row, String key, String fallback) {
+            String value = row == null ? null : row.get(key);
+            return value == null ? fallback : value;
+        }
+
         private List<Map<String, String>> routerRead(SSLSocket socket, String command) throws Exception {
             writeRouterSentence(socket, java.util.Collections.singletonList(command));
             return readRouterReply(socket);
@@ -283,7 +285,7 @@ public class MainActivity extends Activity {
                     if (rename) {
                         List<Map<String, String>> rows = routerRead(socket, "/system/identity/print");
                         if (rows.isEmpty()) throw new IOException("تعذر قراءة هوية الراوتر.");
-                        before = rows.get(0).getOrDefault("name", "");
+                        before = routerMapValue(rows.get(0), "name", "");
                     } else {
                         List<Map<String, String>> rows = routerRead(socket, "/interface/print");
                         Map<String, String> found = null;
@@ -294,7 +296,7 @@ public class MainActivity extends Activity {
                         if (found == null || found.get(".id") == null)
                             throw new IOException("لم يتم العثور على الواجهة المحددة بدقة.");
                         interfaceId = found.get(".id");
-                        before = found.getOrDefault("comment", "");
+                        before = routerMapValue(found, "comment", "");
                     }
                 }
                 if (before.equals(desired)) return managementError("القيمة الحالية مطابقة للقيمة الجديدة.");
@@ -354,7 +356,7 @@ public class MainActivity extends Activity {
                         List<Map<String, String>> rows = routerRead(socket, "/interface/print");
                         current = null;
                         for (Map<String, String> row : rows) if (proposal.interfaceId.equals(row.get(".id"))) {
-                            current = row.getOrDefault("comment", ""); break;
+                            current = routerMapValue(row, "comment", ""); break;
                         }
                         if (current == null) throw new IOException("الواجهة المحددة لم تعد موجودة.");
                     }
@@ -367,12 +369,12 @@ public class MainActivity extends Activity {
                 try (SSLSocket verify = connectRouterApiSsl(host, username, password)) {
                     if (rename) {
                         List<Map<String, String>> rows = routerRead(verify, "/system/identity/print");
-                        after = rows.isEmpty() ? "" : rows.get(0).getOrDefault(expectedField, "");
+                        after = rows.isEmpty() ? "" : routerMapValue(rows.get(0), expectedField, "");
                     } else {
                         List<Map<String, String>> rows = routerRead(verify, "/interface/print");
                         after = null;
                         for (Map<String, String> row : rows) if (proposal.interfaceId.equals(row.get(".id"))) {
-                            after = row.getOrDefault(expectedField, ""); break;
+                            after = routerMapValue(row, expectedField, ""); break;
                         }
                     }
                 }
@@ -384,7 +386,6 @@ public class MainActivity extends Activity {
                     out.put("note", "تم التنفيذ والتحقق بقراءة القيمة الجديدة من الراوتر.");
                     return out.toString();
                 }
-                boolean restored = false;
                 try (SSLSocket rollback = connectRouterApiSsl(host, username, password)) {
                     if (rename) routerSetIdentity(rollback, proposal.beforeValue);
                     else routerSetInterfaceComment(rollback, proposal.interfaceId, proposal.beforeValue);
