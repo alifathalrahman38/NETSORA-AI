@@ -51,21 +51,33 @@ class CredentialVault:
         output = DATA_BLOB()
         crypt32 = ctypes.WinDLL("crypt32", use_last_error=True)
         kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-        protect = crypt32.CryptUnprotectData if decrypt else crypt32.CryptProtectData
-        protect.restype = ctypes.c_int
         flags = 0x1  # CRYPTPROTECT_UI_FORBIDDEN
         if decrypt:
-            ok = protect(ctypes.byref(source), None, None, None, None,
-                         flags, ctypes.byref(output))
+            protect = crypt32.CryptUnprotectData
+            protect.restype = ctypes.c_int
+            protect.argtypes = [ctypes.POINTER(DATA_BLOB),
+                ctypes.POINTER(ctypes.c_wchar_p), ctypes.POINTER(DATA_BLOB),
+                ctypes.c_void_p, ctypes.c_void_p, ctypes.c_ulong,
+                ctypes.POINTER(DATA_BLOB)]
+            description = ctypes.c_wchar_p()
+            ok = protect(ctypes.byref(source), ctypes.byref(description),
+                         None, None, None, flags, ctypes.byref(output))
         else:
-            ok = protect(ctypes.byref(source), "NETSORA AI credential", None,
-                         None, None, flags, ctypes.byref(output))
+            protect = crypt32.CryptProtectData
+            protect.restype = ctypes.c_int
+            protect.argtypes = [ctypes.POINTER(DATA_BLOB), ctypes.c_wchar_p,
+                ctypes.POINTER(DATA_BLOB), ctypes.c_void_p, ctypes.c_void_p,
+                ctypes.c_ulong, ctypes.POINTER(DATA_BLOB)]
+            ok = protect(ctypes.byref(source), "NETSORA AI credential",
+                         None, None, None, flags, ctypes.byref(output))
         if not ok:
             error = ctypes.get_last_error()
             raise VaultUnavailable("Windows DPAPI operation failed (Windows error %d)." % error)
         try:
             return ctypes.string_at(output.pbData, output.cbData)
         finally:
+            kernel32.LocalFree.argtypes = [ctypes.c_void_p]
+            kernel32.LocalFree.restype = ctypes.c_void_p
             kernel32.LocalFree(ctypes.cast(output.pbData, ctypes.c_void_p))
 
     def _read_records(self) -> dict[str, str]:
