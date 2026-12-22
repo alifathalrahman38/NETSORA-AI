@@ -66,7 +66,7 @@ Health and capability endpoints:
 - Agent binds to loopback only.
 - Discovery is limited to one private IPv4 /21 or smaller (maximum 2,046 usable hosts). The Android scanner blocks overlapping scans and caps its worker pool at 48.
 - Monitoring API accepts up to 100 private IPv4 targets per request; the dashboard processes up to 2,046 registered addresses in sequential batches of 100.
-- RouterOS, UniFi and SNMP adapters currently expose read-only inventory operations; write management is not yet enabled.
+- UniFi and SNMP adapters expose read-only inventory. RouterOS has two initial low-impact write actions: rename router identity and change an interface comment, both previewed and explicitly approved before execution.
 - Android now includes an AES-256-GCM credential vault backed by a non-exportable Android Keystore key, with save / restore / delete controls for RouterOS, UniFi and SNMP credentials.
 - The Python Agent still handles credentials in memory per request/session. Windows encrypted credential storage is not yet implemented.
 - No internet-facing listener, remote relay, or authenticated remote pairing is implemented.
@@ -121,3 +121,11 @@ The Windows Agent exposes three Origin-guarded local endpoints:
 - POST /credentials/load — decrypt a record in the signed-in Windows user context.
 - POST /credentials/delete — remove an encrypted record.
 Credential IDs are limited to a conservative character set; record size is capped; the API binds to loopback and never logs credential values. On non-Windows systems these endpoints return unavailable rather than falling back to plaintext storage.
+
+
+## Approval-gated management actions
+
+- The local Agent exposes `GET /management/actions`, `POST /management/propose` and `POST /management/execute`.
+- Initial executable actions are limited to RouterOS identity rename and interface-comment changes. The proposal reads the current value and displays the exact before/after change; it expires after three minutes and is single-use, bound to the original router/account.
+- Execution requires a separate explicit approval click, uses RouterOS API-SSL, verifies the resulting value, and attempts rollback if verification fails. Audit records contain target/action/result metadata only, never credentials.
+- These actions are not yet hardware-validated across RouterOS 6.49 and 7. No write actions are advertised for UniFi, SNMP, STC gateways, cameras, servers or other vendor profiles until their own connectors and tests exist.
