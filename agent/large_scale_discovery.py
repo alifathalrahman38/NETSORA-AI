@@ -33,9 +33,15 @@ def _validate_scope(cidrs):
         if any(network.overlaps(existing) for existing in networks):
             raise ValueError("النطاقات متداخلة؛ احذف التكرار أو النطاق الأوسع.")
         networks.append(network)
-        total += max(0, network.num_addresses - (2 if network.prefixlen < 31 else 0))
+        # Count the actual hosts the scanner will visit. A wide CIDR is split
+        # into /21 units, and each unit omits its own network/broadcast pair.
+        if network.prefixlen < 21:
+            unit_count = 1 << (21 - network.prefixlen)
+            total += unit_count * 2046
+        else:
+            total += max(0, network.num_addresses - (2 if network.prefixlen < 31 else 0))
         if total > MAX_SCOPE_ADDRESSES:
-            raise ValueError("تجاوز النطاق مليون عنوان. قسّم المهمة إلى عمليات منفصلة.")
+            raise ValueError("تجاوز النطاق مليون عنوان قابل للفحص. قسّم المهمة إلى عمليات منفصلة.")
     units = []
     for network in networks:
         if network.prefixlen < 21:
