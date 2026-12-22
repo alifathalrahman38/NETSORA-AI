@@ -16,7 +16,7 @@ Protocol support is not equivalent to complete model support. A protocol may be 
 5. **Capability resolver** — combines discovery evidence, protocol responses, adapter metadata and permission checks into per-device capability states.
 6. **Unified inventory and topology** — merge observations without discarding their sources. Physical links are shown only when supported by LLDP/CDP/MNDP or controller/switch data; otherwise show logical grouping or an unverified relationship.
 7. **Monitoring and diagnosis** — collect only metrics exposed by a working connector. AI diagnosis cites the measurements and confidence; absence of data is not treated as a healthy state.
-8. **Safe actions** — release baseline is read-only. Any future write operation must be separately implemented, previewed, audited and approved by the operator before execution.
+8. **Safe actions** — inventory connectors remain read-only by default. The initial RouterOS management adapter exposes only identity rename and interface-comment changes; each change requires a time-limited preview, explicit operator approval, verification and best-effort rollback. Every additional vendor/action needs its own allowlisted connector and tests.
 
 ## Capability states
 
