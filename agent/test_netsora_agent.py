@@ -33,6 +33,28 @@ class LargeScopeDiscoveryTests(unittest.TestCase):
         self.assertEqual(current["devices_found"], 1)
 
 
+    def test_large_scope_results_are_paginated(self):
+        rows = [{"ip": "10.41.0." + str(i)} for i in range(1, 4)]
+        job = start_discovery_job(["10.42.0.0/21"], lambda cidr: rows)
+        for _ in range(100):
+            current = get_discovery_job(job["job_id"], offset=0, limit=1)
+            if current["status"] == "completed":
+                break
+            time.sleep(0.01)
+        first = get_discovery_job(job["job_id"], offset=0, limit=2)
+        second = get_discovery_job(job["job_id"], offset=2, limit=2)
+        self.assertEqual(first["devices_page_count"], 2)
+        self.assertTrue(first["devices_has_more"])
+        self.assertEqual(second["devices_page_count"], 1)
+        self.assertFalse(second["devices_has_more"])
+        self.assertEqual(first["devices_stored"], 3)
+
+    def test_large_scope_result_page_size_is_bounded(self):
+        job = start_discovery_job(["10.43.0.0/21"], lambda cidr: [])
+        with self.assertRaises(ValueError):
+            get_discovery_job(job["job_id"], offset=0, limit=1001)
+
+
 class DiscoveryTests(unittest.TestCase):
     def test_agent_version_matches_android_release(self):
         self.assertEqual(VERSION, "2.5.10")
