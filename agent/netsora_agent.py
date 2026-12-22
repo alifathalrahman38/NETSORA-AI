@@ -356,7 +356,7 @@ def capabilities_payload() -> dict:
     """Advertise only capabilities that are implemented in this local Agent."""
     return {
         "discovery": ["icmp", "arp", "reverse_dns", "tcp_fingerprint",
-                       "onvif_ws_discovery", "ssdp", "snmpv3_identity", "detailed_icmp_ping", "cloudflare_speedtest", "attendance_fingerprint"],
+                       "onvif_ws_discovery", "ssdp", "snmpv3_identity", "snmpv2c_identity", "detailed_icmp_ping", "cloudflare_speedtest", "attendance_fingerprint"],
         "adapter_framework": {
             "registry": "adapter_framework.py",
             "mode": "read_only",
@@ -653,14 +653,14 @@ class Handler(BaseHTTPRequestHandler):
                     "read_only": True, "transport": "SNMPv3 authPriv",
                     "credential_storage": "none"})
             if data.get("profile") == "snmp":
-                return self.send_json(501, {"error": "SNMPv3 adapter is not available yet. Choose basic discovery; no SNMP credentials were used."})
+                return self.send_json(501, {"error": "SNMP adapter is not available in this profile. Use the dedicated SNMPv3 or SNMPv2c inventory endpoint; no SNMP credentials were used."})
             cidr = str(data.get("cidr", "")).strip() or auto_detect_network()
             results = discover(cidr)
             return self.send_json(200, {"devices": results, "count": len(results), "timestamp": int(time.time())})
         except (ValueError, json.JSONDecodeError, UnicodeDecodeError) as exc:
             return self.send_json(400, {"error": str(exc) or "Invalid request body."})
         except Exception:
-            return self.send_json(502, {"error": "Device connection/discovery failed. Verify the device API, trusted certificate or SNMPv3 settings, credentials and LAN reachability."})
+            return self.send_json(502, {"error": "Device connection/discovery failed. Verify the device API, trusted certificate or SNMP settings, credentials and LAN reachability."})
     def log_message(self, *_):
         pass
 
