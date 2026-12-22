@@ -28,3 +28,23 @@ Do not solve this by forwarding ports 8729, 8765, WinBox 8291, SSH, or camera/NV
 - The Agent must run on a computer inside the school network for full multi-source inventory.
 - The Android APK is currently a WebView shell with native local discovery; it does not host the Python Agent.
 - A VPN/tunnel, pairing service, production authentication, and external-network test are still required for remote access.
+
+
+## Credential vault and approved management policy (2.6)
+
+### Credential storage
+- Android stores saved device credentials as AES-256-GCM ciphertext in app-private storage. The encryption key is generated in Android Keystore and is non-exportable; the app requests a fresh randomized IV for each encryption.
+- The native bridge exposes save, load, existence and delete operations for a credential record ID. The dashboard must never place credentials in GitHub, exported inventory backups, analytics, URLs or diagnostic logs.
+- Android app backup remains disabled. Uninstalling the app removes the app-private vault; loss or invalidation of the Keystore key makes ciphertext unreadable.
+- The local Python Agent continues to accept credentials only for a connection request/session and does not persist them. A future Windows vault must use Windows DPAPI/Credential Manager before desktop credential persistence is enabled.
+- SNMPv2c community strings are sensitive credentials. Prefer SNMPv3 authPriv; use v2c only on a trusted management LAN.
+
+### Permission levels
+1. **Discovery / monitoring:** read-only by default, including SNMP GET/WALK and inventory APIs.
+2. **Management:** enabled only for an adapter that explicitly advertises a tested write capability and a device account with the required least-privilege rights.
+3. **Approval:** every state-changing operation requires a user-visible proposal showing target, exact changes, impact and available rollback. No AI recommendation may execute by itself.
+4. **Verification:** after approval and execution, re-read the affected settings and report success, partial success or failure. Never claim a change succeeded without verification.
+5. **Audit:** record action metadata and result without passwords, tokens, community strings or other secrets.
+
+### Important implementation boundary
+The Android encrypted vault is implemented, but the dashboard's device-credential save/load workflow and Windows credential vault still need integration. RouterOS and UniFi adapters remain read-only in this build; no write command is exposed yet. SNMPv2c/v3 remain read-only by protocol policy. Management is therefore **not yet available**, and must not be advertised as active until connector-specific write operations, approval UI, rollback and real-device tests pass.
