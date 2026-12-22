@@ -182,6 +182,46 @@ public class MainActivity extends Activity {
             return "";
         }
 
+        // Identify the default IPv4 gateway from Android's active Wi-Fi route.
+        // This is a routing fact, not a vendor/model guess.
+        private String detectGatewayIp() {
+            try {
+                ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+                if (cm != null) {
+                    Network active = cm.getActiveNetwork();
+                    if (active != null) {
+                        String gateway = gatewayFromLinkProperties(cm.getLinkProperties(active));
+                        if (!gateway.isEmpty()) return gateway;
+                    }
+                    for (Network network : cm.getAllNetworks()) {
+                        NetworkCapabilities caps = cm.getNetworkCapabilities(network);
+                        if (caps == null || !caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) continue;
+                        String gateway = gatewayFromLinkProperties(cm.getLinkProperties(network));
+                        if (!gateway.isEmpty()) return gateway;
+                    }
+                }
+            } catch (Exception ignored) {}
+            // Compatibility fallback for OEM builds exposing DHCP information.
+            try {
+                WifiManager wifi = (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
+                if (wifi != null) {
+                    android.net.DhcpInfo dhcp = wifi.getDhcpInfo();
+                    if (dhcp != null && dhcp.gateway != 0) return littleEndianIp(dhcp.gateway);
+                }
+            } catch (Exception ignored) {}
+            return "";
+        }
+
+        private String gatewayFromLinkProperties(LinkProperties links) {
+            if (links == null) return "";
+            for (android.net.RouteInfo route : links.getRoutes()) {
+                if (!route.isDefaultRoute()) continue;
+                InetAddress gateway = route.getGateway();
+                if (gateway instanceof Inet4Address) return gateway.getHostAddress();
+            }
+            return "";
+        }
+
         @JavascriptInterface public void startDiscovery(final String cidr) {
             try { validateCidr(cidr); }
             catch (Exception e) {
@@ -255,6 +295,7 @@ public class MainActivity extends Activity {
         try { range = validateCidr(cidr); }
         catch (Exception e) { deliverError(e.getMessage()); return; }
         final JSONArray devices = new JSONArray();
+        final String gatewayIp = new NativeBridge().detectGatewayIp();
         final Map<String, String> arp = readArpTable();
         final AtomicInteger completed = new AtomicInteger(0);
         int total = (int)(range[1] - range[0] + 1);
@@ -277,7 +318,8 @@ public class MainActivity extends Activity {
                         try {
                             JSONObject d = new JSONObject();
                             String hostname = reverseName(ip);
-                            String type = classify(open, hostname);
+                            boolean isDefaultGateway = ip.equals(gatewayIp);
+                            String type = classify(open, hostname, isDefaultGateway);
                             d.put("ip", ip);
                             d.put("hostname", hostname);
                             d.put("name", hostname.isEmpty() ? friendlyDeviceName(type, ip) : hostname);
@@ -297,9 +339,11 @@ public class MainActivity extends Activity {
                             if (open.length() > 0) sources.put("منافذ TCP المستجيبة");
                             d.put("discovery_sources", sources);
                             d.put("type", type);
-                            d.put("confidence", open.length() > 0 ? 0.55 : 0.2);
+                            d.put("is_default_gateway", isDefaultGateway);
+                            d.put("confidence", isDefaultGateway ? 0.92 : (open.length() > 0 ? 0.55 : 0.2));
                             d.put("open_ports", open);
                             JSONArray evidence = new JSONArray();
+                            if (isDefaultGateway) evidence.put("عنوان البوابة الافتراضية الذي أعلنه Android للشبكة الحالية");
                             if (open.length() > 0) evidence.put("استجابة TCP للمنافذ المرصودة");
                             else evidence.put("استجابة ICMP محتملة؛ يلزم التحقق");
                             d.put("evidence", evidence);
@@ -385,6 +429,8 @@ public class MainActivity extends Activity {
             result.put("scan_duration_ms", android.os.SystemClock.elapsedRealtime() - scanStartedAt);
             result.put("scan_complete", scanFinished && completed.get() == total);
             result.put("cidr", longToIp(range[2]) + "/" + range[3]);
+            result.put("gateway_ip", gatewayIp);
+            result.put("gateway_detection", gatewayIp.isEmpty() ? "غير متاح من Android" : "Android default route");
             result.put("engine", "Android native bounded IPv4 discovery");
             result.put("note", scanFinished && completed.get() == total
                     ? "اكتمل فحص جميع العناوين. قد لا يظهر MAC على بعض إصدارات Android بسبب قيود النظام؛ يلزم SNMP أو API للتعرف الدقيق على الموديل."
@@ -483,8 +529,9 @@ public class MainActivity extends Activity {
         } catch (Exception e) { return ""; }
     }
 
-    private String classify(JSONArray ports, String hostname) {
+    private String classify(JSONArray ports, String hostname, boolean isDefaultGateway) {
         String name = hostname == null ? "" : hostname.toLowerCase(java.util.Locale.ROOT);
+        if (isDefaultGateway) return "بوابة الشبكة / راوتر محتمل";
         // Hostname clues are hints only; port evidence takes precedence.
         if (has(ports, 4370) || containsAny(name, "zkteco", "zk-", "anviz", "suprema", "biometric", "attendance", "finger"))
             return "جهاز حضور وانصراف / بصمة محتمل";
