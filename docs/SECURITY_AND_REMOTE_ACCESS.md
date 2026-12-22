@@ -56,3 +56,13 @@ The Android encrypted vault is implemented, but the dashboard's device-credentia
 - Windows: the local Agent uses Windows DPAPI CurrentUser to encrypt credential records before writing them under the signed-in user's LocalAppData. The `/credentials/save`, `/credentials/load`, and `/credentials/delete` endpoints require a trusted UI Origin, loopback Host, strict record IDs and bounded JSON payloads.
 - Other desktop operating systems do not silently fall back to plaintext storage; the Windows vault endpoints report unavailable.
 - Credential records are never included in inventory exports or Git commits. Avoid screenshots, logs or support tickets containing secrets.
+
+
+## Approval-gated RouterOS management
+
+- `GET /management/actions` lists the currently implemented action catalog.
+- `POST /management/propose` reads the current target value and creates a three-minute, single-use proposal bound to the target host and account. It does not change the device.
+- `POST /management/execute` consumes the proposal only after the operator's explicit approval in the dashboard. Credentials are supplied again and are not retained in the proposal store.
+- The initial actions change only the system identity label or an interface comment. No routing, firewall, VLAN, DHCP, wireless, port-state or reboot action is exposed in this initial set.
+- Every result is re-read for verification. A failed verification triggers a best-effort rollback to the captured previous value. Audit records exclude credentials and tokens.
+- These actions still require controlled real-device validation on the claimed RouterOS versions before production use. Other vendors remain read-only until their own management connectors pass the same gates.
