@@ -1,131 +1,110 @@
 # NETSORA AI
 
-**NETSORA AI** is a dark, RTL network-operations dashboard with a local discovery Agent and Android/Windows packaging workflows.
+**NETSORA AI** is a vendor-neutral network operations dashboard, Android application, and local Windows Agent.
 
-## Current release
+## Current build baseline
 
 - Dashboard / Agent: **2.5.10**
 - Android: **2.5.10** (versionCode 2510)
-- Local Agent listen address: 127.0.0.1:8765
-- Remote access: **disabled**
-- Vendor adapters: **read-only**
+- Local Agent: `127.0.0.1:8765`
+- Remote phone-to-site access: **disabled**
+- Device inventory: read-only by default
+- Initial approved management: two low-impact RouterOS actions only
 
-## Components
+## What is implemented
 
-| Component | Purpose |
+| Area | Current implementation |
 |---|---|
-| index.html | Responsive network operations dashboard, device inventory, topology groups, traffic view and diagnostics |
-| agent/netsora_agent.py | Local discovery, monitoring and HTTP API |
-| agent/device_registry.py | Source-aware inventory normalization and deduplication |
-| agent/routeros.py | Read-only RouterOS API-SSL adapter for RouterOS 6.49 and 7 |
-| agent/unifi.py | Read-only UniFi OS / Network API adapter |
-| agent/snmpv3.py | Optional SNMPv3 authPriv read-only adapter |\n| agent/snmpv2c.py | Optional SNMPv2c read-only compatibility adapter |\n| agent/credential_vault.py | Windows DPAPI CurrentUser encrypted credential store |
-| android/ | Android WebView application and bounded local-network discovery |
-| agent/netsora_desktop.py | Windows desktop launcher |
-| sw.js | PWA shell cache and offline navigation fallback |
+| Android Wi-Fi discovery | Native bounded local IPv4 discovery |
+| Android RouterOS | Direct API-SSL read inventory for identity, resources, interfaces, IPs, routes, ARP/DHCP, neighbors and bridge data |
+| Windows/Linux Agent | Local discovery, monitoring, large-scope chunked discovery jobs, diagnostics and adapter API |
+| RouterOS | API-SSL inventory for RouterOS 6.49 / 7; two separately approval-gated management actions |
+| UniFi | Read-only UniFi OS / Network API inventory |
+| SNMP | Optional SNMPv3 authPriv and SNMPv2c read-only inventory |
+| Device identification | Evidence-based vendor/model hints; unknown data remains unknown |
+| Tests | Python Agent/safety tests, dashboard JavaScript syntax check, 50 release-readiness contracts |
 
-## Run the dashboard
+A protocol or vendor profile is not a promise that every model or firmware exposes the same features. Exact support requires testing the particular model, firmware, role and operation.
 
-Open the GitHub Pages site:
+## Secure credential storage
+
+- **Android:** AES-256-GCM encryption with a non-exportable key held by Android Keystore. The dashboard offers save, restore and delete controls for RouterOS, UniFi and SNMP credentials.
+- **Windows:** Windows DPAPI CurrentUser protection. Encrypted records are stored under the signed-in user's LocalAppData; the vault file does not contain plaintext passwords.
+- Credentials are not included in JSON/CSV inventory exports, Git commits, management audit entries or diagnostic logs.
+- Android app backup is disabled. If the app is uninstalled or its Keystore key is invalidated, saved credentials may no longer be recoverable.
+- Windows vault endpoints are available only through the loopback Agent and a trusted NETSORA UI Origin. Other desktop OSes do not silently fall back to plaintext storage.
+
+## Management requires explicit approval
+
+The first management actions are intentionally narrow:
+
+1. Rename the RouterOS system identity.
+2. Change the comment/description on one exact RouterOS interface.
+
+The operator requests a preview first. NETSORA reads the current value and presents the before/after values and the previous value for rollback. The proposal is single-use, bound to the router and account, and expires after 180 seconds. The app re-checks the current value before writing, executes only after a separate approval click, then reads the result back. If verification fails, it attempts rollback and reports whether the rollback was verified.
+
+These initial actions require RouterOS write permission and a trusted API-SSL certificate. They have passed automated tests, but still need controlled real-device validation on the exact RouterOS 6.49 / 7 hardware before production use.
+
+UniFi, SNMP, carrier gateways, cameras/NVRs, switches, servers, attendance systems and other vendor profiles remain read-only or discovery-only until their own vendor-specific write connector, approval workflow, rollback and real-device tests are implemented. AI suggestions never execute device changes by themselves.
+
+## Android and Agent operating model
+
+- The Android APK does **not** host the Python Agent.
+- Android performs built-in local Wi-Fi discovery and can connect directly to a RouterOS device over TCP/8729 API-SSL when the phone can reach it and the certificate is trusted by Android and matches the router address.
+- Full multi-source inventory, UniFi/SNMP Agent adapters, monitoring and large-scope discovery jobs require the Python Agent on a computer inside the target network.
+- The Agent binds to loopback only. Do not forward its port or any router management port to the public Internet.
+- Large-scope Agent discovery supports bounded, chunked private IPv4 jobs, reports progress and retains bounded results. This is not a claim that the phone can directly scan a million addresses.
+- Secure phone-to-school pairing, private tunnel enrollment and remote monitoring from an unrelated external network are not implemented.
+
+## Run the dashboard and Agent
+
+Open the dashboard:
 
 https://alifathalrahman38.github.io/NETSORA-AI/
 
-The dashboard can display locally saved inventory without the Agent. Discovery and vendor API reads require the Agent on the same computer.
+For full Agent-backed inventory on Windows:
 
-## Run the local Agent
+1. Download the Windows Agent artifact from the GitHub Actions run linked below.
+2. Extract it and run `start_windows.bat`.
+3. Keep the Agent on the computer connected to the target network.
+4. Open the dashboard on that same computer and check the Agent connection.
 
-Requirements: Python 3.10 or newer.
+Manual Python launch (Python 3.10+):
 
-Windows:
-1. Download and extract the Windows Agent artifact from GitHub Actions.
-2. Run start_windows.bat.
-3. Keep the Agent running on the computer connected to the managed LAN.
-4. Open the dashboard on that same computer and use the Agent connection check.
+```bash
+python -m pip install -r agent/requirements.txt
+python agent/netsora_agent.py
+```
 
-Manual Python launch:
-- Install dependencies: python -m pip install -r agent/requirements.txt
-- Start Agent: python agent/netsora_agent.py
+Optional SNMP support:
 
-Optional SNMPv3 support:
-- Install: python -m pip install -r agent/requirements-snmpv3.txt
+```bash
+python -m pip install -r agent/requirements-snmpv3.txt
+```
 
-Health and capability endpoints:
-- http://127.0.0.1:8765/health
-- http://127.0.0.1:8765/capabilities
+## Network tools
 
-## Inventory backup and restore
+- Ping and reachability monitoring use bounded private IPv4 targets. A missing ICMP reply does not prove that a device is offline.
+- Speed Test is on-demand and measures from the device running the selected test engine; Wi-Fi signal, server distance and network load affect results.
+- Attendance/fingerprint detection is a candidate classification based on available service/hostname evidence. It does not invent an exact manufacturer or model.
+- ONVIF/SSDP and MAC OUI results are discovery evidence, not guaranteed device identity.
+- Full model, firmware, port and VLAN information appears only when the target or an authorized controller exposes it.
 
-- Export the local inventory as JSON or CSV from the dashboard.
-- Restore a JSON backup from the dashboard; restore validates the file and merges records without deleting existing entries.
-- CSV exports neutralize common spreadsheet formula prefixes.
-- The topology view expands each device category in batches of 12, avoiding a large initial render while keeping the full inventory reachable. Device monitoring runs in batches of 100 (the Agent's per-request safety limit), up to 2,046 registered IPv4 addresses; progress is shown and successful earlier batches are retained if a later batch fails.
-- Browser inventory and credentials are not synchronized to GitHub.
+## Build artifacts and verification
 
-## Safety boundaries
+Latest successful build (commit `8a88a19247ca57abb5dac7546c43e1766cd760bd`):
 
-- Agent binds to loopback only.
-- A single low-level discovery unit remains one private IPv4 /21 or smaller (maximum 2,046 usable hosts). The local Agent now accepts chunked discovery jobs covering up to 1,000,000 private IPv4 addresses across up to 256 non-overlapping CIDRs; it splits larger scopes into /21 units, runs at most two jobs concurrently, reports progress, and retains at most 50,000 result rows per job. This is a bounded job engine, not a claim that one phone can probe one million hosts directly. Android native discovery remains bounded and does not yet control these Agent jobs remotely.
-- Monitoring API accepts up to 100 private IPv4 targets per request; the dashboard processes registered addresses in sequential batches.
-- UniFi and SNMP adapters expose read-only inventory. RouterOS has two initial low-impact write actions: rename router identity and change an interface comment, both previewed and explicitly approved before execution.
-- Android now includes an AES-256-GCM credential vault backed by a non-exportable Android Keystore key, with save / restore / delete controls for RouterOS, UniFi and SNMP credentials.
-- The Python Agent still handles credentials in memory per request/session. Windows encrypted credential storage is not yet implemented.
-- No internet-facing listener, remote relay, or authenticated mobile-to-Agent pairing is implemented. The chunked job API is available only through the loopback-bound Agent on the same computer until the secure mobile pairing workflow is implemented.
-- Do not forward TCP port 8765 from a router or firewall.
-- Use read-only device accounts and only scan networks you are authorized to administer.
+[Open GitHub Actions build and download artifacts](https://github.com/alifathalrahman38/NETSORA-AI/actions/runs/50975350072)
 
-## Build outputs
+Available artifacts in that run:
+- `NETSORA-AI-Android-release-APK` — signed APK.
+- `NETSORA-AI-Android-debug` — debug APK.
+- `NETSORA-AI-Windows-Desktop` — Windows Agent and desktop package.
 
-GitHub Actions produces:
-- Android debug APK for installation and testing.
-- Windows Agent bundle and Windows desktop launcher.
+CI completed successfully for Agent tests, dashboard JavaScript, 50 release-readiness contracts, Android debug APK, Android release APK signing/build, Windows Agent packaging and Windows desktop launcher. A successful build is not proof of hardware interoperability.
 
-A Google Play signed AAB is a separate workflow and requires the repository's protected Android signing secrets. A successful debug APK build is not a Play Store release.
+A Google Play AAB is a separate release workflow. The signed APK is for direct installation/testing, not a Play Store publication.
 
-## Verification
+## Field validation still required
 
-Run Agent tests:
-- PYTHONPATH=agent python -m unittest discover -s agent -p 'test_*.py' -v
-
-Check release metadata:
-- python scripts/check_release_metadata.py
-
-Dashboard JavaScript and the service worker are syntax-checked in CI. Hardware integration still needs a controlled field test against the actual RouterOS, UniFi, SNMP, NVR and attendance devices. See `docs/ANDROID_FIELD_TEST_2.5.10.md` before relying on inventory completeness.
-
-## Universal connector architecture
-
-- `docs/UNIVERSAL_CONNECTOR_ARCHITECTURE.md` defines vendor-neutral discovery, capability states, adapter contracts, and release gates.
-- `docs/CONNECTOR_VALIDATION_MATRIX.md` tracks implemented methods and the real-device tests required before claiming model compatibility.
-- Protocol support is not blanket model support: capabilities are reported per device, firmware, permission and tested operation.
-
-
-## Credential vault and management approval
-
-- On Android, credential records are encrypted with AES-256-GCM using a key generated and held by Android Keystore. The dashboard offers save, restore and delete controls for RouterOS, UniFi and SNMP credentials.
-- Saved credentials are app-private and are not included in JSON/CSV inventory exports or repository files. Android backup is disabled.
-- RouterOS / UniFi / SNMP connectors are still read-only in this release. The vault does not imply that device configuration changes are enabled.
-- Future write actions must be connector-specific, capability-checked, previewed with exact changes and impact, explicitly approved by the user, and verified after execution. SNMP remains an inventory protocol; management writes should use a supported vendor API or other secure management interface.
-- Windows credential records are encrypted with Windows DPAPI CurrentUser and stored under the signed-in user's LocalAppData; no plaintext secret is written to the vault file.\n- Android uses its native Android Keystore vault. The local Agent vault API is exposed only to trusted NETSORA UI origins and loopback requests.\n- Connector write management and real-device management tests remain release gates.
-
-
-### Windows credential vault API
-The Windows Agent exposes three Origin-guarded local endpoints:
-- POST /credentials/save — encrypt and store a credential record using Windows DPAPI CurrentUser.
-- POST /credentials/load — decrypt a record in the signed-in Windows user context.
-- POST /credentials/delete — remove an encrypted record.
-Credential IDs are limited to a conservative character set; record size is capped; the API binds to loopback and never logs credential values. On non-Windows systems these endpoints return unavailable rather than falling back to plaintext storage.
-
-
-### Windows credential vault API
-The Windows Agent exposes three Origin-guarded local endpoints:
-- POST /credentials/save — encrypt and store a credential record using Windows DPAPI CurrentUser.
-- POST /credentials/load — decrypt a record in the signed-in Windows user context.
-- POST /credentials/delete — remove an encrypted record.
-Credential IDs are limited to a conservative character set; record size is capped; the API binds to loopback and never logs credential values. On non-Windows systems these endpoints return unavailable rather than falling back to plaintext storage.
-
-
-## Approval-gated management actions
-
-- The local Agent exposes `GET /management/actions`, `POST /management/propose` and `POST /management/execute`.
-- Initial executable actions are limited to RouterOS identity rename and interface-comment changes. The proposal reads the current value and displays the exact before/after change; it expires after three minutes and is single-use, bound to the original router/account.
-- Execution requires a separate explicit approval click, uses RouterOS API-SSL, verifies the resulting value, and attempts rollback if verification fails. Audit records contain target/action/result metadata only, never credentials.
-- These actions are not yet hardware-validated across RouterOS 6.49 and 7. No write actions are advertised for UniFi, SNMP, STC gateways, cameras, servers or other vendor profiles until their own connectors and tests exist.
+Before relying on NETSORA in a production network, test the exact router, controller, switch, camera/NVR, server and attendance models with the intended firmware, permissions and TLS certificates. In particular, test RouterOS API-SSL trust, inventory accuracy, preview, approved write, result verification and rollback. Do not infer compatibility for a whole vendor from one model.
