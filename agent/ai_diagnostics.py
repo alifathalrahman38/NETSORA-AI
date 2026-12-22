@@ -1,0 +1,98 @@
+"""Evidence-grounded NETSORA diagnostics. Advisory only; never executes device actions."""
+from __future__ import annotations
+from typing import Any
+
+ENGINE_VERSION = "0.1.0"
+
+def _number(value: Any):
+    try:
+        number = float(value)
+        return number if number == number and abs(number) != float("inf") else None
+    except (TypeError, ValueError):
+        return None
+
+def diagnose(snapshot: dict) -> dict:
+    """Return explainable findings from supplied observations; missing data stays unknown."""
+    if not isinstance(snapshot, dict):
+        raise ValueError("A JSON object snapshot is required.")
+    devices = snapshot.get("devices", [])
+    if not isinstance(devices, list) or len(devices) > 2000:
+        raise ValueError("devices must be a list containing at most 2000 records.")
+    metrics = snapshot.get("metrics", {})
+    if not isinstance(metrics, dict):
+        raise ValueError("metrics must be an object.")
+    findings = []
+    known = 0
+    for row in devices:
+        if not isinstance(row, dict):
+            continue
+        ip = str(row.get("ip", "")).strip()
+        status = str(row.get("status", row.get("reachability", ""))).lower()
+        evidence = row.get("evidence", [])
+        if not isinstance(evidence, list):
+            evidence = []
+        if status in ("غير متصل", "offline", "down", "unreachable"):
+            known += 1
+            findings.append({
+                "id": "device_unreachable", "severity": "warning",
+                "title": "جهاز لا يستجيب للفحص",
+                "asset": ip or "جهاز غير محدد", "confidence": 0.55,
+                "observed_facts": ["حالة عدم استجابة واردة في بيانات الفحص."],
+                "possible_causes": ["انقطاع الطاقة أو الكابل أو Wi-Fi", "تغير عنوان IP", "حجب ICMP أو قيود جدار الحماية"],
+                "safe_checks": ["تحقق من الطاقة والارتباط بالسويتش أو نقطة الوصول.", "اختبر خدمة الجهاز أو بوابته من نفس VLAN."],
+                "caveat": "عدم استجابة ICMP لا يثبت أن الجهاز متوقف."
+            })
+        elif status in ("متصل", "online", "up", "reachable"):
+            known += 1
+    latency = _number(metrics.get("latency_ms"))
+    loss = _number(metrics.get("packet_loss_percent"))
+    download = _number(metrics.get("download_mbps"))
+    upload = _number(metrics.get("upload_mbps"))
+    if loss is not None and loss >= 5:
+        known += 1
+        findings.append({
+            "id": "packet_loss", "severity": "critical" if loss >= 20 else "warning",
+            "title": "فقد في حزم الشبكة", "confidence": 0.9,
+            "observed_facts": [f"Packet loss reported: {loss:g}%."],
+            "possible_causes": ["ازدحام أو أخطاء في الوصلة", "تداخل لاسلكي أو ضعف إشارة", "مشكلات في المسار أو مزود الخدمة"],
+            "safe_checks": ["أعد القياس إلى البوابة ثم إلى وجهة خارجية.", "قارن القياس عبر Ethernet وWi-Fi.", "افحص عدادات أخطاء المنافذ عند توفرها."],
+            "caveat": "يلزم تكرار القياس وتحديد نقطة الاختبار قبل تحديد مصدر الفقد."
+        })
+    if latency is not None and latency >= 150:
+        known += 1
+        findings.append({
+            "id": "high_latency", "severity": "warning", "title": "زمن استجابة مرتفع",
+            "confidence": 0.82,
+            "observed_facts": [f"Latency reported: {latency:g} ms."],
+            "possible_causes": ["ازدحام في الوصلة أو طابور QoS", "مسار بعيد أو متغير", "ضعف اتصال لاسلكي"],
+            "safe_checks": ["قارن زمن الاستجابة للبوابة المحلية ووجهة الإنترنت.", "كرر الاختبار في أوقات مختلفة."],
+            "caveat": "لا يمكن نسبة التأخير للراوتر أو مزود الخدمة دون قياسات متعددة النقاط."
+        })
+    if download is not None and download < 10:
+        known += 1
+        findings.append({
+            "id": "low_download", "severity": "warning", "title": "سرعة تنزيل منخفضة في الاختبار",
+            "confidence": 0.7,
+            "observed_facts": [f"Download reported: {download:g} Mbps."],
+            "possible_causes": ["ازدحام أو تفاوض سرعة الوصلة", "ضعف Wi-Fi أو حمل الجهاز", "قيود خادم الاختبار أو المسار"],
+            "safe_checks": ["أعد الاختبار سلكياً وبخادم قريب.", "قارن سرعة منفذ WAN/LAN وعدادات الواجهة إن توفرت."],
+            "caveat": "الاختبار يقيس الجهاز والمسار والخادم معاً، وليس سعة الاشتراك وحدها."
+        })
+    summary = ("لم تظهر مشكلة مؤكدة ضمن البيانات المتاحة." if not findings
+               else f"تم العثور على {len(findings)} مؤشر/مؤشرات تحتاج مراجعة.")
+    return {
+        "engine": "NETSORA Evidence Diagnostics",
+        "engine_version": ENGINE_VERSION,
+        "mode": "local_rules_advisory",
+        "summary": summary,
+        "findings": findings,
+        "evidence_count": known,
+        "data_quality": "limited" if known == 0 else "observed",
+        "limitations": [
+            "النتيجة مبنية فقط على البيانات المرسلة؛ لا يوجد اتصال مباشر إضافي بالأجهزة في هذا الطلب.",
+            "لا يتم تنفيذ أي تغيير أو أمر على الشبكة.",
+            "يلزم ربط نموذج لغوي عبر خادم آمن بمفتاح محفوظ خارج التطبيق لإضافة شرح توليدي متقدم."
+        ],
+        "requires_human_approval_for_changes": True,
+        "actions_executed": 0
+    }
