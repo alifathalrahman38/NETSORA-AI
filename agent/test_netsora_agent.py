@@ -1,7 +1,7 @@
 import unittest
 import importlib.util
 import ipaddress
-from netsora_agent import VERSION, validate_network, validate_monitor_targets, classify, vendor_from_mac, validate_agent_host, validate_agent_origin, capabilities_payload, detect_local_networks, auto_detect_network
+from unittest.mock import patch\nfrom netsora_agent import VERSION, validate_network, validate_monitor_targets, classify, vendor_from_mac, validate_agent_host, validate_agent_origin, capabilities_payload, detect_local_networks, auto_detect_network, ping_detailed, detect_attendance_devices
 
 class DiscoveryTests(unittest.TestCase):
     def test_agent_version_matches_android_release(self):
@@ -124,6 +124,29 @@ class DiscoveryTests(unittest.TestCase):
     def test_monitor_rejects_large_batch(self):
         with self.assertRaises(ValueError):
             validate_monitor_targets(["10.0.0.1"] * 101)
+
+    def test_detailed_ping_reports_loss_and_statistics(self):
+        with patch("netsora_agent.ping", side_effect=[True, False, True, True]):
+            result = ping_detailed("10.29.0.1", 4)
+        self.assertEqual(result["sent"], 4)
+        self.assertEqual(result["received"], 3)
+        self.assertEqual(result["packet_loss_percent"], 25.0)
+        self.assertEqual(result["status"], "يستجيب")
+
+    def test_detailed_ping_rejects_public_targets_and_bad_count(self):
+        with self.assertRaises(ValueError):
+            ping_detailed("8.8.8.8", 4)
+        with self.assertRaises(ValueError):
+            ping_detailed("10.29.0.1", 11)
+
+    def test_attendance_detection_keeps_model_unconfirmed(self):
+        with patch("netsora_agent.probe", return_value={
+            "ip": "10.29.0.31", "hostname": "", "mac": "",
+            "open_ports": [4370]}):
+            rows = detect_attendance_devices(["10.29.0.31"])
+        self.assertEqual(len(rows), 1)
+        self.assertIsNone(rows[0]["model"])
+        self.assertIn("4370", rows[0]["evidence"][1])
 
     def test_attendance_port_is_only_a_likely_match(self):
         label, confidence, evidence = classify([4370], "")
