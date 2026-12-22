@@ -5,6 +5,15 @@ import android.os.Bundle;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
+import java.security.KeyStore;
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
+import android.content.SharedPreferences;
+import android.util.Base64;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -97,6 +106,68 @@ public class MainActivity extends Activity {
     }
 
     private class NativeBridge {
+
+        // Credential vault: AES-256-GCM with a non-exportable Android Keystore key.
+        // Values are encrypted before SharedPreferences; no plaintext is persisted.
+        private static final String VAULT_PREFS = "netsora_secure_vault_v1";
+        private static final String VAULT_KEY = "netsora_credential_master_v1";
+
+        private SecretKey vaultKey() throws Exception {
+            KeyStore store = KeyStore.getInstance("AndroidKeyStore");
+            store.load(null);
+            java.security.Key existing = store.getKey(VAULT_KEY, null);
+            if (existing instanceof SecretKey) return (SecretKey) existing;
+            KeyGenerator generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
+            generator.init(new KeyGenParameterSpec.Builder(VAULT_KEY,
+                    KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
+                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                    .setKeySize(256)
+                    .setRandomizedEncryptionRequired(true)
+                    .build());
+            return generator.generateKey();
+        }
+
+        private boolean validVaultId(String id) {
+            return id != null && id.matches("[A-Za-z0-9._:-]{1,96}");
+        }
+
+        @JavascriptInterface public String saveCredential(String id, String json) {
+            try {
+                if (!validVaultId(id) || json == null || json.length() > 32768) return "invalid";
+                Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+                cipher.init(Cipher.ENCRYPT_MODE, vaultKey());
+                byte[] encrypted = cipher.doFinal(json.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                String packed = Base64.encodeToString(cipher.getIV(), Base64.NO_WRAP) + ":"
+                        + Base64.encodeToString(encrypted, Base64.NO_WRAP);
+                getSharedPreferences(VAULT_PREFS, MODE_PRIVATE).edit().putString(id, packed).apply();
+                return "saved";
+            } catch (Exception e) { return "error"; }
+        }
+
+        @JavascriptInterface public String loadCredential(String id) {
+            try {
+                if (!validVaultId(id)) return "";
+                String packed = getSharedPreferences(VAULT_PREFS, MODE_PRIVATE).getString(id, "");
+                if (packed.isEmpty()) return "";
+                String[] parts = packed.split(":", 2);
+                if (parts.length != 2) return "";
+                byte[] iv = Base64.decode(parts[0], Base64.NO_WRAP);
+                byte[] encrypted = Base64.decode(parts[1], Base64.NO_WRAP);
+                Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+                cipher.init(Cipher.DECRYPT_MODE, vaultKey(), new GCMParameterSpec(128, iv));
+                return new String(cipher.doFinal(encrypted), java.nio.charset.StandardCharsets.UTF_8);
+            } catch (Exception e) { return ""; }
+        }
+
+        @JavascriptInterface public boolean deleteCredential(String id) {
+            if (!validVaultId(id)) return false;
+            return getSharedPreferences(VAULT_PREFS, MODE_PRIVATE).edit().remove(id).commit();
+        }
+
+        @JavascriptInterface public boolean hasCredential(String id) {
+            return validVaultId(id) && getSharedPreferences(VAULT_PREFS, MODE_PRIVATE).contains(id);
+        }
         @JavascriptInterface public String version() { return "2.5.10-android-native"; }
 
         @JavascriptInterface public String pingStats(String ip, int count) {
