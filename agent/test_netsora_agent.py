@@ -1,8 +1,37 @@
 import unittest
 import importlib.util
 import ipaddress
+import time
 from unittest.mock import patch
 from netsora_agent import VERSION, validate_network, validate_monitor_targets, classify, vendor_from_mac, validate_agent_host, validate_agent_origin, capabilities_payload, detect_local_networks, auto_detect_network, ping_detailed, detect_attendance_devices
+from large_scale_discovery import _validate_scope, start_discovery_job, get_discovery_job
+
+class LargeScopeDiscoveryTests(unittest.TestCase):
+    def test_large_private_scope_is_split_into_safe_scan_units(self):
+        units, total = _validate_scope(["10.40.0.0/20"])
+        self.assertEqual(len(units), 2)
+        self.assertEqual(total, 4094)
+        self.assertTrue(all(ipaddress.ip_network(x).prefixlen >= 21 for x in units))
+
+    def test_large_scope_rejects_more_than_one_million_addresses(self):
+        with self.assertRaises(ValueError):
+            _validate_scope(["10.0.0.0/8"])
+
+    def test_large_scope_rejects_overlapping_networks(self):
+        with self.assertRaises(ValueError):
+            _validate_scope(["10.40.0.0/20", "10.40.1.0/24"])
+
+    def test_large_scope_job_reports_incremental_completion(self):
+        job = start_discovery_job(["10.41.0.0/21"], lambda cidr: [{"ip": "10.41.0.1", "cidr": cidr}])
+        for _ in range(100):
+            current = get_discovery_job(job["job_id"])
+            if current["status"] in ("completed", "failed", "cancelled"):
+                break
+            time.sleep(0.01)
+        self.assertEqual(current["status"], "completed")
+        self.assertEqual(current["completed_units"], 1)
+        self.assertEqual(current["devices_found"], 1)
+
 
 class DiscoveryTests(unittest.TestCase):
     def test_agent_version_matches_android_release(self):
@@ -100,9 +129,11 @@ class DiscoveryTests(unittest.TestCase):
 
     def test_capabilities_report_scan_and_monitor_limits(self):
         limits = capabilities_payload()["limits"]
-        self.assertEqual(limits["max_discovery_prefix"], 21)
-        self.assertEqual(limits["max_discovery_hosts"], 2046)
-        self.assertEqual(limits["max_monitor_targets"], 100)
+        self.assertEqual(limits["max_single_scan_prefix"], 21)
+        self.assertEqual(limits["max_single_scan_hosts"], 2046)
+        self.assertEqual(limits["max_discovery_scope_addresses"], 1_000_000)
+        self.assertEqual(limits["max_discovery_scope_networks"], 256)
+        self.assertEqual(limits["max_monitor_targets_per_request"], 100)
 
     def test_monitor_accepts_private_ipv4(self):
         self.assertEqual(validate_monitor_targets(["10.29.0.1", "192.168.1.2"]), ["10.29.0.1", "192.168.1.2"])
