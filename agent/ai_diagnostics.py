@@ -27,11 +27,16 @@ def diagnose(snapshot: dict) -> dict:
         if not isinstance(row, dict):
             continue
         ip = str(row.get("ip", "")).strip()
-        status = str(row.get("status", row.get("reachability", ""))).lower()
+        status = str(row.get("status", row.get("reachability", ""))).strip().lower()
         evidence = row.get("evidence", [])
         if not isinstance(evidence, list):
             evidence = []
-        if status in ("غير متصل", "offline", "down", "unreachable"):
+        vendor = str(row.get("vendor", "")).strip()
+        model = str(row.get("model", "")).strip()
+        device_type = str(row.get("type", "")).strip()
+        latency_device = _number(row.get("ping_latency_ms", row.get("latency_ms")))
+        source = str(row.get("source", row.get("protocol", ""))).strip()
+        if status in ("غير متصل", "offline", "down", "unreachable", "لم يرد على icmp"):
             known += 1
             findings.append({
                 "id": "device_unreachable", "severity": "warning",
@@ -42,8 +47,37 @@ def diagnose(snapshot: dict) -> dict:
                 "safe_checks": ["تحقق من الطاقة والارتباط بالسويتش أو نقطة الوصول.", "اختبر خدمة الجهاز أو بوابته من نفس VLAN."],
                 "caveat": "عدم استجابة ICMP لا يثبت أن الجهاز متوقف."
             })
-        elif status in ("متصل", "online", "up", "reachable"):
+        elif status in ("متصل", "online", "up", "reachable", "يستجيب", "responding"):
             known += 1
+        if latency_device is not None:
+            known += 1
+            if latency_device >= 150:
+                findings.append({
+                    "id": "device_high_latency", "severity": "warning",
+                    "title": "زمن استجابة مرتفع لجهاز محدد",
+                    "asset": ip or "جهاز غير محدد", "confidence": 0.82,
+                    "observed_facts": [f"Ping latency: {latency_device:g} ms."]
+                        + ([f"الشركة: {vendor}"] if vendor else [])
+                        + ([f"الموديل: {model}"] if model else [])
+                        + ([f"النوع: {device_type}"] if device_type else [])
+                        + ([f"مصدر السجل: {source}"] if source else []),
+                    "possible_causes": ["ازدحام أو ضعف في المسار المحلي", "إشارة Wi-Fi ضعيفة أو تداخل", "حمل مرتفع على الجهاز أو الوصلة"],
+                    "safe_checks": ["قارن Ping إلى البوابة من نفس VLAN.", "كرر القياس عبر Ethernet إن أمكن.", "راجع أخطاء المنفذ وإشارة Wi-Fi عند توفر القياسات."],
+                    "caveat": "قراءة واحدة لا تحدد موضع التأخير؛ قارن عدة نقاط وقياسات زمنية."
+                })
+        port_state = str(row.get("port_status", row.get("interface_status", ""))).strip().lower()
+        if port_state in ("down", "disabled", "غير متصل", "متوقف"):
+            known += 1
+            findings.append({
+                "id": "interface_down", "severity": "warning",
+                "title": "واجهة أو منفذ مسجل كمتوقف",
+                "asset": ip or "جهاز غير محدد", "confidence": 0.78,
+                "observed_facts": [f"Port/interface status: {port_state}"]
+                    + ([f"الواجهة: {row.get('interface')}"] if row.get("interface") else []),
+                "possible_causes": ["الكابل مفصول أو الطرف الآخر متوقف", "المنفذ معطل إدارياً", "مشكلة تفاوض أو طاقة PoE"],
+                "safe_checks": ["تحقق بصرياً من الكابل ومؤشرات المنفذ.", "راجع حالة الطرف المقابل وسجل التغييرات قبل أي تعديل."],
+                "caveat": "قد تكون الحالة تخص واجهة غير مستخدمة؛ يلزم معرفة دور المنفذ."
+            })
     latency = _number(metrics.get("latency_ms"))
     loss = _number(metrics.get("packet_loss_percent"))
     download = _number(metrics.get("download_mbps"))
