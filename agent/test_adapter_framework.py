@@ -37,7 +37,7 @@ class AdapterFrameworkTests(unittest.TestCase):
         routeros = next(row for row in DEFAULT_REGISTRY.list() if row["id"] == "routeros")
         self.assertEqual(routeros["capability_status"]["identity"], "not_tested")
         hikvision = next(row for row in DEFAULT_REGISTRY.list() if row["id"] == "hikvision")
-        self.assertEqual(hikvision["capability_status"]["identity"],
+        self.assertEqual(hikvision["capability_status"]["identity-hints"],
                          "connector_not_implemented")
 
     def test_filter_by_category(self):
