@@ -264,6 +264,20 @@ public class MainActivity extends Activity {
             writeRouterSentence(socket, words); readRouterReply(socket);
         }
 
+        private void auditRouterManagement(String host, String action, String outcome, boolean verified) {
+            try {
+                android.content.SharedPreferences prefs = getSharedPreferences("netsora_management_audit_v1", MODE_PRIVATE);
+                JSONArray current = new JSONArray(prefs.getString("records", "[]"));
+                JSONArray next = new JSONArray();
+                JSONObject row = new JSONObject();
+                row.put("at", System.currentTimeMillis()); row.put("target", host);
+                row.put("action", action); row.put("outcome", outcome); row.put("verified", verified);
+                next.put(row);
+                for (int i = 0; i < current.length() && i < 49; i++) next.put(current.get(i));
+                prefs.edit().putString("records", next.toString()).apply();
+            } catch (Exception ignored) {}
+        }
+
         private String managementError(String message) {
             JSONObject out = new JSONObject();
             try { out.put("error", message); } catch (Exception ignored) {}
@@ -360,8 +374,10 @@ public class MainActivity extends Activity {
                         }
                         if (current == null) throw new IOException("الواجهة المحددة لم تعد موجودة.");
                     }
-                    if (!proposal.beforeValue.equals(current))
+                    if (!proposal.beforeValue.equals(current)) {
+                        auditRouterManagement(host, proposal.action, "stale_preview", false);
                         return managementError("تغيّرت بيانات الراوتر منذ المعاينة. لم يتم تنفيذ التغيير؛ أنشئ معاينة جديدة.");
+                    }
                     if (rename) routerSetIdentity(socket, proposal.afterValue);
                     else routerSetInterfaceComment(socket, proposal.interfaceId, proposal.afterValue);
                 }
@@ -384,14 +400,34 @@ public class MainActivity extends Activity {
                     out.put("before", proposal.beforeValue); out.put("after", after);
                     out.put("rollback_available", true);
                     out.put("note", "تم التنفيذ والتحقق بقراءة القيمة الجديدة من الراوتر.");
+                    auditRouterManagement(host, proposal.action, "success", true);
                     return out.toString();
                 }
+                boolean restored = false;
                 try (SSLSocket rollback = connectRouterApiSsl(host, username, password)) {
                     if (rename) routerSetIdentity(rollback, proposal.beforeValue);
                     else routerSetInterfaceComment(rollback, proposal.interfaceId, proposal.beforeValue);
+                }
+                try (SSLSocket verifyRollback = connectRouterApiSsl(host, username, password)) {
+                    String restoredValue;
+                    if (rename) {
+                        List<Map<String, String>> rows = routerRead(verifyRollback, "/system/identity/print");
+                        restoredValue = rows.isEmpty() ? "" : routerMapValue(rows.get(0), "name", "");
+                    } else {
+                        List<Map<String, String>> rows = routerRead(verifyRollback, "/interface/print");
+                        restoredValue = null;
+                        for (Map<String, String> row : rows) if (proposal.interfaceId.equals(row.get(".id"))) {
+                            restoredValue = routerMapValue(row, "comment", ""); break;
+                        }
+                    }
+                    restored = proposal.beforeValue.equals(restoredValue);
                 } catch (Exception ignored) {}
-                return managementError("لم يتم تأكيد التغيير. جرت محاولة التراجع؛ افحص القيمة الحالية يدوياً قبل أي محاولة أخرى.");
+                auditRouterManagement(host, proposal.action, restored ? "rolled_back" : "rollback_unverified", restored);
+                return managementError(restored
+                        ? "لم يتم تأكيد التغيير؛ تمت استعادة القيمة السابقة والتحقق منها."
+                        : "لم يتم تأكيد التغيير أو التراجع. افحص القيمة الحالية يدوياً قبل أي محاولة أخرى.");
             } catch (Exception e) {
+                auditRouterManagement(host, proposal.action, "failed", false);
                 return managementError("تعذر التنفيذ أو التحقق. تحقق من صلاحية الكتابة والاتصال؛ لا تفترض نجاح التغيير.");
             }
         }
