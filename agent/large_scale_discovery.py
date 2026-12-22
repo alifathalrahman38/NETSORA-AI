@@ -45,10 +45,21 @@ def _validate_scope(cidrs):
     return units, total
 
 
-def _public(job):
+def _public(job, offset=0, limit=500):
+    if isinstance(offset, bool) or not isinstance(offset, int) or offset < 0:
+        raise ValueError("Invalid result offset.")
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 1000:
+        raise ValueError("Result page size must be between 1 and 1000.")
     with _lock:
-        return {k: v for k, v in job.items()
-                if k not in ("cancel_event", "thread")}
+        result = {k: v for k, v in job.items()
+                  if k not in ("cancel_event", "thread", "devices")}
+        rows = job["devices"]
+        result["devices"] = rows[offset:offset + limit]
+        result["devices_offset"] = offset
+        result["devices_page_count"] = len(result["devices"])
+        result["devices_stored"] = len(rows)
+        result["devices_has_more"] = offset + len(result["devices"]) < len(rows)
+        return result
 
 
 def start_discovery_job(cidrs, scanner):
@@ -111,10 +122,10 @@ def start_discovery_job(cidrs, scanner):
     return _public(job)
 
 
-def get_discovery_job(job_id):
+def get_discovery_job(job_id, offset=0, limit=500):
     with _lock:
         job = _jobs.get(str(job_id))
-        return _public(job) if job else None
+        return _public(job, offset, limit) if job else None
 
 
 def cancel_discovery_job(job_id):
