@@ -28,6 +28,8 @@ import java.net.NetworkInterface;
 import java.net.InterfaceAddress;
 import java.net.Inet4Address;
 import java.net.InetSocketAddress;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.net.Socket;
 import java.net.UnknownHostException;
 import java.util.Enumeration;
@@ -96,6 +98,102 @@ public class MainActivity extends Activity {
 
     private class NativeBridge {
         @JavascriptInterface public String version() { return "2.5.10-android-native"; }
+
+        @JavascriptInterface public String pingStats(String ip, int count) {
+            JSONObject out = new JSONObject();
+            try {
+                if (!isPrivateIPv4(ip) || count < 1 || count > 10) {
+                    out.put("error", "أدخل عنوان IPv4 خاصاً وعدد محاولات من 1 إلى 10");
+                    return out.toString();
+                }
+                JSONArray samples = new JSONArray();
+                int received = 0;
+                for (int i = 0; i < count; i++) {
+                    long start = android.os.SystemClock.elapsedRealtimeNanos();
+                    boolean ok = InetAddress.getByName(ip).isReachable(1500);
+                    double ms = (android.os.SystemClock.elapsedRealtimeNanos() - start) / 1000000.0;
+                    if (ok) { samples.put(Math.round(ms * 100.0) / 100.0); received++; }
+                }
+                double min = Double.MAX_VALUE, max = 0, sum = 0;
+                for (int i = 0; i < samples.length(); i++) {
+                    double v = samples.optDouble(i); min = Math.min(min, v); max = Math.max(max, v); sum += v;
+                }
+                out.put("ip", ip); out.put("sent", count); out.put("received", received);
+                out.put("lost", count - received); out.put("packet_loss_percent", (count - received) * 100.0 / count);
+                out.put("min_ms", received == 0 ? JSONObject.NULL : min);
+                out.put("max_ms", received == 0 ? JSONObject.NULL : max);
+                out.put("avg_ms", received == 0 ? JSONObject.NULL : Math.round(sum / received * 100.0) / 100.0);
+                out.put("status", received > 0 ? "يستجيب" : "لم يرد على اختبار الوصول");
+                out.put("method", "Android InetAddress.isReachable");
+                out.put("note", "قد يستخدم Android ICMP أو آلية بديلة؛ عدم الرد لا يثبت توقف الجهاز، فقد يكون الاختبار محجوباً.");
+            } catch (Exception e) {
+                try { out.put("error", "تعذر تنفيذ Ping: " + e.getMessage()); } catch (Exception ignored) {}
+            }
+            return out.toString();
+        }
+
+        @JavascriptInterface public String speedTest() {
+            JSONObject out = new JSONObject();
+            try {
+                long start = android.os.SystemClock.elapsedRealtime();
+                HttpURLConnection latencyConn = (HttpURLConnection) new URL("https://speed.cloudflare.com/cdn-cgi/trace").openConnection();
+                latencyConn.setConnectTimeout(8000); latencyConn.setReadTimeout(8000);
+                latencyConn.setRequestProperty("User-Agent", "NETSORA-AI-Android/1.0");
+                latencyConn.getResponseCode();
+                try (java.io.InputStream in = latencyConn.getInputStream()) { byte[] b = new byte[1024]; while (in.read(b) != -1) {} }
+                latencyConn.disconnect();
+                double latency = android.os.SystemClock.elapsedRealtime() - start;
+
+                int downloadSize = 5 * 1024 * 1024;
+                HttpURLConnection down = (HttpURLConnection) new URL("https://speed.cloudflare.com/__down?bytes=" + downloadSize).openConnection();
+                down.setConnectTimeout(10000); down.setReadTimeout(20000);
+                down.setRequestProperty("User-Agent", "NETSORA-AI-Android/1.0");
+                long downStart = android.os.SystemClock.elapsedRealtimeNanos();
+                int downloaded = 0;
+                try (java.io.InputStream in = down.getInputStream()) {
+                    byte[] buffer = new byte[65536]; int n;
+                    while ((n = in.read(buffer)) != -1) {
+                        downloaded += n;
+                        if (downloaded > 6 * 1024 * 1024) throw new java.io.IOException("Download size limit exceeded");
+                    }
+                } finally { down.disconnect(); }
+                double downSeconds = Math.max((android.os.SystemClock.elapsedRealtimeNanos() - downStart) / 1e9, 0.001);
+
+                int uploadSize = 1024 * 1024;
+                byte[] payload = new byte[uploadSize];
+                HttpURLConnection up = (HttpURLConnection) new URL("https://speed.cloudflare.com/__up").openConnection();
+                up.setConnectTimeout(10000); up.setReadTimeout(20000); up.setRequestMethod("POST");
+                up.setDoOutput(true); up.setFixedLengthStreamingMode(uploadSize);
+                up.setRequestProperty("Content-Type", "application/octet-stream");
+                up.setRequestProperty("User-Agent", "NETSORA-AI-Android/1.0");
+                long upStart = android.os.SystemClock.elapsedRealtimeNanos();
+                try (java.io.OutputStream os = up.getOutputStream()) { os.write(payload); }
+                int upCode = up.getResponseCode();
+                java.io.InputStream upStream = upCode >= 400 ? up.getErrorStream() : up.getInputStream();
+                if (upStream != null) { try (java.io.InputStream in = upStream) { byte[] b = new byte[1024]; while (in.read(b) != -1) {} } }
+                up.disconnect();
+                double upSeconds = Math.max((android.os.SystemClock.elapsedRealtimeNanos() - upStart) / 1e9, 0.001);
+                out.put("download_mbps", Math.round(downloaded * 8.0 / downSeconds / 1000000.0 * 100.0) / 100.0);
+                out.put("upload_mbps", Math.round(uploadSize * 8.0 / upSeconds / 1000000.0 * 100.0) / 100.0);
+                out.put("latency_ms", Math.round(latency * 100.0) / 100.0);
+                out.put("server", "Cloudflare speed.cloudflare.com");
+                out.put("download_bytes", downloaded); out.put("upload_bytes", uploadSize);
+                out.put("note", "القياس من اتصال هذا الهاتف؛ تتأثر النتيجة بالواي فاي وبعد الخادم وحركة الشبكة.");
+            } catch (Exception e) {
+                try { out.put("error", "تعذر قياس السرعة: " + e.getMessage()); } catch (Exception ignored) {}
+            }
+            return out.toString();
+        }
+
+        private boolean isPrivateIPv4(String ip) {
+            if (ip == null || !ip.matches("\\d{1,3}(\\.\\d{1,3}){3}")) return false;
+            try {
+                String[] p = ip.split("\\.");
+                int a = Integer.parseInt(p[0]), b = Integer.parseInt(p[1]);
+                for (String part : p) if (Integer.parseInt(part) > 255) return false;
+                return a == 10 || (a == 172 && b >= 16 && b <= 31) || (a == 192 && b == 168);
+            } catch (Exception e) { return false; }
+        }
 
         @JavascriptInterface public String localNetworkCidr() {
             // Inspect every Android Wi-Fi network, not only the default route.
