@@ -19,7 +19,7 @@
 | agent/device_registry.py | Source-aware inventory normalization and deduplication |
 | agent/routeros.py | Read-only RouterOS API-SSL adapter for RouterOS 6.49 and 7 |
 | agent/unifi.py | Read-only UniFi OS / Network API adapter |
-| agent/snmpv3.py | Optional SNMPv3 authPriv read-only adapter |\n| agent/snmpv2c.py | Optional SNMPv2c read-only compatibility adapter |
+| agent/snmpv3.py | Optional SNMPv3 authPriv read-only adapter |\n| agent/snmpv2c.py | Optional SNMPv2c read-only compatibility adapter |\n| agent/credential_vault.py | Windows DPAPI CurrentUser encrypted credential store |
 | android/ | Android WebView application and bounded local-network discovery |
 | agent/netsora_desktop.py | Windows desktop launcher |
 | sw.js | PWA shell cache and offline navigation fallback |
@@ -104,4 +104,12 @@ Dashboard JavaScript and the service worker are syntax-checked in CI. Hardware i
 - Saved credentials are app-private and are not included in JSON/CSV inventory exports or repository files. Android backup is disabled.
 - RouterOS / UniFi / SNMP connectors are still read-only in this release. The vault does not imply that device configuration changes are enabled.
 - Future write actions must be connector-specific, capability-checked, previewed with exact changes and impact, explicitly approved by the user, and verified after execution. SNMP remains an inventory protocol; management writes should use a supported vendor API or other secure management interface.
-- Windows credential persistence and real-device management tests remain release gates.
+- Windows credential records are encrypted with Windows DPAPI CurrentUser and stored under the signed-in user's LocalAppData; no plaintext secret is written to the vault file.\n- Android uses its native Android Keystore vault. The local Agent vault API is exposed only to trusted NETSORA UI origins and loopback requests.\n- Connector write management and real-device management tests remain release gates.
+
+
+### Windows credential vault API
+The Windows Agent exposes three Origin-guarded local endpoints:
+- POST /credentials/save — encrypt and store a credential record using Windows DPAPI CurrentUser.
+- POST /credentials/load — decrypt a record in the signed-in Windows user context.
+- POST /credentials/delete — remove an encrypted record.
+Credential IDs are limited to a conservative character set; record size is capped; the API binds to loopback and never logs credential values. On non-Windows systems these endpoints return unavailable rather than falling back to plaintext storage.
