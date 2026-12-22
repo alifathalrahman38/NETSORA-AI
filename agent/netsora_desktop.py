@@ -106,9 +106,34 @@ class NetsoraDesktop:
             self.agent = subprocess.Popen([str(exe)], cwd=str(exe.parent), creationflags=flags,
                                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             self.status.config(text="● جارٍ تشغيل المحرك", fg="#ffc45e")
-            self.root.after(1400, self.refresh_status)
+            self._poll_agent_start(0)
         except OSError as exc:
             messagebox.showerror("NETSORA AI", f"تعذر تشغيل المحرك: {exc}")
+
+    def _poll_agent_start(self, attempt: int):
+        """Wait for the packaged Agent to finish starting before declaring failure."""
+        if self.closing:
+            return
+        if self._healthy():
+            self.status.config(text="● المحرك متصل", fg=GREEN)
+            return
+        if self.agent is not None and self.agent.poll() is not None:
+            self.status.config(text="● تعذر تشغيل المحرك", fg="#ff7185")
+            messagebox.showerror(
+                "NETSORA AI",
+                "توقف محرك الشبكة أثناء بدء التشغيل. أعد تنزيل حزمة Windows كاملة "
+                "وافحص سجل Windows إذا تكررت المشكلة."
+            )
+            return
+        if attempt >= 30:
+            self.status.config(text="● لم يستجب المحرك", fg="#ff7185")
+            messagebox.showwarning(
+                "NETSORA AI",
+                "لم يظهر رد من المحرك خلال 15 ثانية. تحقق من أن المنفذ المحلي "
+                "8765 غير مستخدم، ثم اضغط تحديث الحالة."
+            )
+            return
+        self.root.after(500, lambda: self._poll_agent_start(attempt + 1))
 
     def _healthy(self):
         try:
