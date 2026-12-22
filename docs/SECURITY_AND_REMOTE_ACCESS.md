@@ -1,68 +1,38 @@
-# NETSORA AI — Local Agent Security
+# NETSORA AI — Security, Credentials and Management
 
-## Current connection model
+## Network exposure
+- NETSORA Local Agent binds to `127.0.0.1:8765` only. It is not a LAN server or cloud relay.
+- The Agent validates localhost Host headers and allows state-changing browser requests only from trusted NETSORA UI Origins.
+- Do not forward ports 8765, 8729, WinBox 8291, SSH, camera/NVR management ports, or expose the Agent to the public Internet.
+- Remote access remains disabled. GitHub Pages is a static UI and cannot reach a private school LAN by itself.
 
-- The discovery Agent binds to `127.0.0.1:8765` only. It is not a LAN server and must not be published through router port forwarding.
-- The Agent rejects unexpected HTTP `Host` headers to reduce DNS-rebinding exposure.
-- State-changing HTTP methods (POST) require an `Origin` matching the configured NETSORA UI allowlist. CORS preflight is restricted to the same allowlist.
-- The browser UI currently uses the GitHub Pages origin `https://alifathalrahman38.github.io`; local development origins are explicitly listed in `agent/netsora_agent.py`.
-- MikroTik inventory uses API-SSL on TCP 8729 and read-only print commands. Do not enable or expose plaintext API TCP 8728 to the public Internet.
-- Router credentials are submitted to the local Agent for the connection request and are not written to browser localStorage by the inventory flow. The UI clears the password field after an attempt.
+## Credential protection
+- Android credentials are stored as AES-256-GCM ciphertext in app-private storage. The AES key is generated and held by Android Keystore and is non-exportable. Every save uses a randomized IV.
+- Android offers save, restore and delete controls for RouterOS, UniFi and SNMP credentials. Android backup is disabled; uninstalling the app removes its app-private data.
+- Windows uses DPAPI CurrentUser in the local Agent. Encrypted records are stored under the signed-in user's LocalAppData. The vault file contains ciphertext, not plaintext credentials.
+- Windows vault endpoints are POST `/credentials/save`, `/credentials/load`, and `/credentials/delete`. They require a trusted UI Origin, localhost Host and bounded record identifiers/payloads.
+- Credentials are not included in inventory exports, Git commits, audit logs or diagnostic output. Never paste real credentials into chat, issue reports or screenshots.
+- The Agent uses request-scoped credentials for RouterOS, UniFi and SNMP API sessions; it does not persist those connection credentials outside the dedicated Windows vault.
+- Prefer SNMPv3 authPriv. SNMPv2c community strings are not encrypted in transit and should be limited to a trusted management LAN with a dedicated read-only community.
 
-## Remote access status
+## Connector permissions
+- Discovery, monitoring, RouterOS inventory, UniFi inventory, and SNMPv2c/v3 inventory remain read-only by default.
+- RouterOS has two separate, narrowly allowlisted write operations: change the system identity label and update an interface comment.
+- No management action is supported for UniFi, SNMP, carrier gateways, camera/NVR systems, servers, switches, attendance devices or other vendor profiles in this release.
+- A vendor profile, protocol label or matching OUI is not proof that a particular model/firmware exposes a capability.
 
-Remote access is **not implemented or enabled**. The Agent capability endpoint deliberately reports `remote_access.enabled=false`. GitHub Pages is only a static UI; it is not a secure relay and cannot reach a private school LAN by itself.
+## RouterOS management approval flow
+- The Android application has a native API-SSL client that connects directly to a private IPv4 RouterOS target on TCP 8729. The Windows dashboard uses the loopback Agent.
+- TLS certificate and hostname validation are enabled. The application does not silently accept self-signed or mismatched certificates. A trusted certificate matching the router address is required.
+- The operator first requests a preview. NETSORA reads the current value and displays the exact before/after change and the previous value for rollback. Preview alone performs no write.
+- Proposals expire after 180 seconds, are single-use, and are bound to the original router and account. The current value is read again immediately before execution; a stale preview is rejected.
+- Execution requires a separate explicit approval click in the dashboard. The resulting value is re-read to verify the change.
+- If verification fails, NETSORA attempts to restore the previous value and verifies the rollback. If the rollback cannot be confirmed, the application reports that the operator must inspect the router manually.
+- Audit records contain only target, action, timestamp and result metadata; never store passwords, community strings, approval tokens or session secrets.
 
-Do not solve this by forwarding ports 8729, 8765, WinBox 8291, SSH, or camera/NVR ports from the school router.
-
-## Safe implementation sequence
-
-1. Keep the Agent local-only and validate local discovery and RouterOS API-SSL against real hardware.
-2. Add a separately authenticated tunnel (WireGuard or a managed private overlay) between the school Agent host and the administrator's phone/computer. Use per-device keys, revocation, and least-privilege access.
-3. Restrict tunnel routes to the school management subnet and required Agent endpoint; do not route all school traffic through the tunnel.
-4. Add explicit device pairing, short-lived sessions, audit records, and a visible disconnect/revoke control before advertising remote access in the UI.
-5. Test from an external mobile network and verify that no RouterOS or Agent management port is publicly reachable.
-
-## Current limitations
-
-- The Agent must run on a computer inside the school network for full multi-source inventory.
-- The Android APK is currently a WebView shell with native local discovery; it does not host the Python Agent.
-- A VPN/tunnel, pairing service, production authentication, and external-network test are still required for remote access.
-
-
-## Credential vault and approved management policy (2.6)
-
-### Credential storage
-- Android stores saved device credentials as AES-256-GCM ciphertext in app-private storage. The encryption key is generated in Android Keystore and is non-exportable; the app requests a fresh randomized IV for each encryption.
-- The native bridge exposes save, load, existence and delete operations for a credential record ID. The dashboard must never place credentials in GitHub, exported inventory backups, analytics, URLs or diagnostic logs.
-- Android app backup remains disabled. Uninstalling the app removes the app-private vault; loss or invalidation of the Keystore key makes ciphertext unreadable.
-- The local Python Agent continues to accept credentials only for a connection request/session and does not persist them. A future Windows vault must use Windows DPAPI/Credential Manager before desktop credential persistence is enabled.
-- SNMPv2c community strings are sensitive credentials. Prefer SNMPv3 authPriv; use v2c only on a trusted management LAN.
-
-### Permission levels
-1. **Discovery / monitoring:** read-only by default, including SNMP GET/WALK and inventory APIs.
-2. **Management:** enabled only for an adapter that explicitly advertises a tested write capability and a device account with the required least-privilege rights.
-3. **Approval:** every state-changing operation requires a user-visible proposal showing target, exact changes, impact and available rollback. No AI recommendation may execute by itself.
-4. **Verification:** after approval and execution, re-read the affected settings and report success, partial success or failure. Never claim a change succeeded without verification.
-5. **Audit:** record action metadata and result without passwords, tokens, community strings or other secrets.
-
-### Important implementation boundary
-The Android encrypted vault is implemented, but the dashboard's device-credential save/load workflow and Windows credential vault still need integration. RouterOS and UniFi adapters remain read-only in this build; no write command is exposed yet. SNMPv2c/v3 remain read-only by protocol policy. Management is therefore **not yet available**, and must not be advertised as active until connector-specific write operations, approval UI, rollback and real-device tests pass.
-
-
-## Native credential vault implementations
-
-- Android: AES-256-GCM; the key is generated by Android Keystore and is non-exportable. The dashboard offers save, restore and delete controls for device credentials.
-- Windows: the local Agent uses Windows DPAPI CurrentUser to encrypt credential records before writing them under the signed-in user's LocalAppData. The `/credentials/save`, `/credentials/load`, and `/credentials/delete` endpoints require a trusted UI Origin, loopback Host, strict record IDs and bounded JSON payloads.
-- Other desktop operating systems do not silently fall back to plaintext storage; the Windows vault endpoints report unavailable.
-- Credential records are never included in inventory exports or Git commits. Avoid screenshots, logs or support tickets containing secrets.
-
-
-## Approval-gated RouterOS management
-
-- `GET /management/actions` lists the currently implemented action catalog.
-- `POST /management/propose` reads the current target value and creates a three-minute, single-use proposal bound to the target host and account. It does not change the device.
-- `POST /management/execute` consumes the proposal only after the operator's explicit approval in the dashboard. Credentials are supplied again and are not retained in the proposal store.
-- The initial actions change only the system identity label or an interface comment. No routing, firewall, VLAN, DHCP, wireless, port-state or reboot action is exposed in this initial set.
-- Every result is re-read for verification. A failed verification triggers a best-effort rollback to the captured previous value. Audit records exclude credentials and tokens.
-- These actions still require controlled real-device validation on the claimed RouterOS versions before production use. Other vendors remain read-only until their own management connectors pass the same gates.
+## Important limitations and validation
+- These initial RouterOS write operations have passed automated unit/contract tests, but have not yet been field-certified against the school's physical RB3011 or every RouterOS 6.49/7 release. Start with a test router and a least-privilege account.
+- RouterOS API-SSL read/management on Android requires network reachability and a certificate trusted by Android whose identity matches the router IP. If certificate verification fails, NETSORA refuses the connection.
+- The Android APK does not host the Python Agent. Android performs its built-in local Wi-Fi discovery and direct RouterOS operations; the full multi-source Agent inventory and chunked large-scope scans still require the Windows/Linux Agent running on a computer inside the target network.
+- A secure phone-to-school remote pairing/tunnel is not implemented. For out-of-network monitoring, keep the Agent private and use a separately secured private network with explicit device enrollment, revocation, least-privilege routes and external-network testing before enabling remote access.
+- Unit tests and successful CI builds do not prove hardware interoperability. Validate the exact model, firmware, permissions, certificate, operations and rollback behavior against real devices before production use.
