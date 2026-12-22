@@ -41,6 +41,7 @@ Discovery / diagnostics:
 - `POST /discover/cancel`
 - `POST /monitor`, `POST /ping`, `POST /speedtest`, `POST /attendance/detect`.
 - `POST /ai/diagnose` — evidence-grounded local diagnostic findings from supplied device/metric observations; advisory only, no network writes.
+- `POST /ai/anomalies` — robust historical deviation detection from consistent telemetry samples; requires at least five baseline samples by default and never treats missing values as zero.
 
 Inventory:
 - `POST /routeros/inventory` — RouterOS API-SSL read inventory.
