@@ -12,12 +12,23 @@ from snmpv2c import SNMPv2cClient
 from discovery_protocols import discover_multicast
 from adapter_framework import DEFAULT_REGISTRY
 from deployment_profiles import validate_profile
+from credential_vault import CredentialVault, VaultUnavailable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 VERSION = "2.5.10"
 AGENT_STARTED_AT = time.monotonic()
 ALLOWED_ORIGINS = {"https://alifathalrahman38.github.io", "https://appassets.androidplatform.net", "http://localhost:8000", "http://127.0.0.1:8000"}
 ALLOWED_HOSTS = {"127.0.0.1:8765", "localhost:8765", "127.0.0.1", "localhost"}
+_CREDENTIAL_VAULT = None
+
+def get_credential_vault():
+    global _CREDENTIAL_VAULT
+    if platform.system().lower() != "windows":
+        raise VaultUnavailable("Windows DPAPI credential vault is available only on Windows.")
+    if _CREDENTIAL_VAULT is None:
+        _CREDENTIAL_VAULT = CredentialVault()
+    return _CREDENTIAL_VAULT
+
 PORTS = (21, 22, 23, 53, 80, 81, 443, 445, 554, 515, 631, 1883, 3389, 4370, 5000, 5001, 5900, 8000, 8001, 8080, 8081, 8443, 8883, 9000, 9100, 10000, 8291, 8728, 8729, 37777, 34567)
 
 def ping(ip: str) -> bool:
@@ -452,7 +463,7 @@ class Handler(BaseHTTPRequestHandler):
         origin = self.headers.get("Origin", "")
         if not validate_agent_origin(origin):
             return self.send_json(403, {"error": "A trusted NETSORA UI Origin is required."})
-        if self.path not in ("/discover", "/monitor", "/ping", "/speedtest", "/attendance/detect", "/routeros/inventory", "/unifi/inventory", "/snmpv3/inventory", "/snmpv2c/inventory", "/inventory/merge", "/profiles/validate"):
+        if self.path not in ("/discover", "/monitor", "/ping", "/speedtest", "/attendance/detect", "/routeros/inventory", "/unifi/inventory", "/snmpv3/inventory", "/snmpv2c/inventory", "/inventory/merge", "/profiles/validate", "/credentials/save", "/credentials/load", "/credentials/delete"):
             return self.send_json(404, {"error": "Not found"})
         try:
             raw_size = self.headers.get("Content-Length")
@@ -470,6 +481,21 @@ class Handler(BaseHTTPRequestHandler):
             data = json.loads(raw_body or b"{}")
             if not isinstance(data, dict):
                 return self.send_json(400, {"error": "JSON request body must be an object."})
+            if self.path in ("/credentials/save", "/credentials/load", "/credentials/delete"):
+                if self.path == "/credentials/save":
+                    record_id = data.get("id")
+                    credential = data.get("credential")
+                    get_credential_vault().save(record_id, credential)
+                    return self.send_json(200, {"saved": True, "encrypted_at_rest": True,
+                        "protection": "Windows DPAPI CurrentUser"})
+                if self.path == "/credentials/load":
+                    credential = get_credential_vault().load(data.get("id"))
+                    if credential is None:
+                        return self.send_json(404, {"error": "No saved credential exists for this device."})
+                    return self.send_json(200, {"credential": credential,
+                        "encrypted_at_rest": True, "protection": "Windows DPAPI CurrentUser"})
+                deleted = get_credential_vault().delete(data.get("id"))
+                return self.send_json(200, {"deleted": deleted})
             if self.path == "/profiles/validate":
                 profile = validate_profile(data.get("profile", {}))
                 return self.send_json(200, {"profile": profile,
