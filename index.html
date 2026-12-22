@@ -544,7 +544,7 @@ function renderHomeInsights(){
  if(healthNote)healthNote.textContent=count?online+' من '+count+' جهاز يرد على Ping':'بانتظار فحص الأجهزة';
  const groups=new Map();assets.forEach(a=>{const type=a.type||'نوع غير محدد';if(!groups.has(type))groups.set(type,[]);groups.get(type).push(a)});
  document.getElementById('mapDeviceCount').textContent=count+' جهاز مرصود';
- document.getElementById('monOnline').textContent=online;document.getElementById('monitorMonOnline').textContent=online;document.getElementById('monUnknown').textContent=Math.max(0,count-online);document.getElementById('monTotal').textContent=count;
+ document.getElementById('monOnline')?.textContent=online;document.getElementById('monitorMonOnline').textContent=online;document.getElementById('monUnknown').textContent=Math.max(0,count-online);document.getElementById('monTotal').textContent=count;
  map.innerHTML='';
  if(!count)map.innerHTML='<div class="empty-state">لا توجد أجهزة بعد. ابدأ اكتشاف الشبكة لعرض أجهزتك هنا.</div>';
  else{
@@ -908,5 +908,5 @@ document.getElementById('importAssetsBtn').addEventListener('click',()=>document
  const blob=new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
  a.href=url;a.download='netsora-assets.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 });
-if(window.NetsoraNative){document.getElementById('appState').textContent='● تطبيق Android · اكتشاف Wi‑Fi تلقائي';document.getElementById('connectionState').textContent='الفحص المحلي من الجوال — دون كمبيوتر';try{const detected=window.NetsoraNative.localNetworkCidr();if(detected){document.getElementById('scanRange').value=detected;document.getElementById('manualRangeWrap').classList.add('hidden')}}catch(e){}}renderAssets();renderHomeInsights();if('serviceWorker'in navigator&&location.protocol==='https:'){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}))}
+if(window.NetsoraNative){document.getElementById('appState').textContent='● تطبيق Android · اكتشاف Wi‑Fi تلقائي';document.getElementById('connectionState')?.textContent='الفحص المحلي من الجوال — دون كمبيوتر';try{const detected=window.NetsoraNative.localNetworkCidr();if(detected){document.getElementById('scanRange').value=detected;document.getElementById('manualRangeWrap').classList.add('hidden')}}catch(e){}}renderAssets();renderHomeInsights();if('serviceWorker'in navigator&&location.protocol==='https:'){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}))}
 </script><script src="./assets/netsora-dashboard-completion.js"></script></body></html>
