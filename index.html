@@ -884,7 +884,7 @@ document.getElementById('runDetailedPing').addEventListener('click',async()=>{
 });
 document.getElementById('detectAttendance').addEventListener('click',async()=>{
  const btn=document.getElementById('detectAttendance'),log=document.getElementById('attendanceResult'),box=document.getElementById('attendanceList');
- const ips=[...new Set([...lastDiscovered,...getAssets()].map(x=>x.ip||x.host).filter(x=>/^\d{1,3}(?:\\.\d{1,3}){3}$/.test(x||'')))].slice(0,100);
+ const ips=[...new Set([...lastDiscovered,...getAssets()].map(x=>x.ip||x.host).filter(x=>/^\d{1,3}(?:\.\d{1,3}){3}$/.test(x||'')))].slice(0,100);
  if(!ips.length){log.textContent='نفّذ فحص الشبكة أولاً أو أضف عناوين الأجهزة إلى سجل الأصول.';return}
  btn.disabled=true;box.innerHTML='';log.textContent='جارٍ فحص '+ips.length+' جهازاً بحثاً عن مؤشرات أجهزة الحضور...';
  try{const r=await agentRequest('/attendance/detect',{method:'POST',timeoutMs:90000,body:JSON.stringify({ips})});
