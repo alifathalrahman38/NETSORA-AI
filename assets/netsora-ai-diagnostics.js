@@ -8,6 +8,10 @@ function snapshot(){
  const devices=assets.slice(0,2000).map(a=>({
   ip:a.ip||a.host||'',hostname:a.name||'',vendor:a.vendor||'',
   model:a.model||'',type:a.type||'',status:a.pingStatus||a.status||'unknown',
+  ping_latency_ms:a.pingLatencyMs??a.latency_ms,
+  port_status:a.portStatus||a.interfaceStatus||'',
+  interface:a.interface||'',protocol:a.protocol||'',source:a.source||'',
+  open_ports:Array.isArray(a.openPorts)?a.openPorts:(Array.isArray(a.open_ports)?a.open_ports:[]),
   evidence:Array.isArray(a.evidence)?a.evidence:[]
  }));
  const metrics={};
@@ -28,9 +32,10 @@ function renderResult(result,host){
   const card=document.createElement('article');card.className='netsora-ai-finding';
   const title=document.createElement('h4');title.textContent=(f.title||f.id||'مؤشر يحتاج مراجعة')+' · '+(f.severity||'info');
   const facts=document.createElement('p');facts.textContent='الأدلة: '+(f.observed_facts||[]).join('، ');
+  const confidence=document.createElement('p');confidence.textContent='الثقة التقديرية: '+(Number.isFinite(Number(f.confidence))?Math.round(Number(f.confidence)*100)+'%':'غير محددة')+' · الأصل: '+(f.asset||'عام');
   const causes=document.createElement('p');causes.textContent='أسباب محتملة: '+(f.possible_causes||[]).join('؛ ');
   const checks=document.createElement('p');checks.textContent='فحوصات آمنة: '+(f.safe_checks||[]).join('؛ ');
-  card.append(title,facts,causes,checks);
+  card.append(title,facts,confidence,causes,checks);
   if(f.caveat){const note=document.createElement('small');note.textContent='تنبيه: '+f.caveat;card.append(note)}
   host.append(card);
  });
