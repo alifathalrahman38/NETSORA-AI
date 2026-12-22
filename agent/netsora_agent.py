@@ -488,7 +488,7 @@ class Handler(BaseHTTPRequestHandler):
             if raw_size is None:
                 return self.send_json(411, {"error": "Content-Length is required."})
             size = int(raw_size)
-            limit = 1048576 if self.path == "/inventory/merge" else 8192
+            limit = 1048576 if self.path in ("/inventory/merge", "/ai/diagnose", "/ai/anomalies") else 8192
             if size < 0:
                 return self.send_json(400, {"error": "Invalid Content-Length."})
             if size > limit:
