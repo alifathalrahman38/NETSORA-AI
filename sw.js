@@ -1,4 +1,4 @@
-const CACHE_NAME = "netsora-shell-v9";
+const CACHE_NAME = "netsora-shell-v10";
 const APP_SHELL = ["./", "./index.html", "./manifest.webmanifest", "./assets/netsora-icon.svg", "./assets/netsora-dashboard-completion.js", "./assets/netsora-ai-diagnostics.js"];
 
 self.addEventListener("install", event => {
