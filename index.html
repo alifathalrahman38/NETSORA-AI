@@ -782,7 +782,9 @@ document.getElementById('refreshStatuses').addEventListener('click',async()=>{
    const nextStatus=check.reachable?'يرد على Ping':'لم يرد على Ping — قد يكون ICMP محجوباً',checkedAt=new Date(check.checked_at*1000).toISOString(),wasChecked=!!item.pingStatus,wasUp=(item.pingStatus||'').startsWith('يرد'),isUp=!!check.reachable,history=Array.isArray(item.history)?item.history.slice(-29):[];
    if(!wasChecked)history.push({status:isUp?'بدأت المراقبة — الجهاز يستجيب':'بدأت المراقبة — لم يرد على Ping',time:checkedAt});
    else if(wasUp!==isUp)history.push({status:isUp?'عاد الجهاز للاستجابة':'توقف الرد على Ping',time:checkedAt});
-   return {...item,pingStatus:nextStatus,pingCheckedAt:checkedAt,pingLatencyMs:check.latency_ms,history:history.slice(-30)};
+   const measuredLatency=Number(check.latency_ms);
+   if(Number.isFinite(measuredLatency)&&measuredLatency>=0)history.push({time:checkedAt,metrics:{latency_ms:measuredLatency},source:'NETSORA Agent Ping'});
+   return {...item,pingStatus:nextStatus,pingCheckedAt:checkedAt,pingLatencyMs:check.latency_ms,history:history.slice(-50)};
   });
   setAssets(updated);
   const online=[...checks.values()].filter(x=>x.reachable).length;
