@@ -421,7 +421,7 @@ body{background:radial-gradient(ellipse at 52% -20%,#164c83 0,transparent 48%),l
 </head>
 <body><main class="shell">
 <header class="top"><div class="brand"><div class="logo">N</div><div><h1>NETSORA AI</h1><div class="muted">SMART NETWORK INTELLIGENCE · v2.5.10</div></div></div><div class="status" id="appState">● محرك الاكتشاف غير متصل</div></header>
-<section class="hero"><h2>مركز عمليات الشبكة الذكي</h2><p>اكتشاف ومراقبة الراوترات والجدران النارية والسيرفرات والسويتشات ونقاط الوصول والكاميرات والطابعات، مهما اختلفت الشركة المصنعة: UniFi UDM وDrayTek وMikroTik وCisco وFortinet وTP-Link وHuawei وAruba وغيرها.</p></section>
+<section class="hero"><h2>مهندس الشبكات الذكي</h2><p>افحص شبكتك بضغطة واحدة. يكتشف NETSORA الأجهزة المتاحة، ويرتبها في خريطة واضحة، ثم يساعدك على فهم الأعطال واقتراح الحلول.</p><button class="btn primary hero-scan" type="button" onclick="showTab('discovery');document.getElementById('startDiscovery').click()" style="margin-top:16px;min-height:48px;padding:13px 22px;font-size:15px">⌕ فحص الشبكة الآن</button></section>
 <section class="module-grid" aria-label="الوحدات الرئيسية">
 <button class="module-card" onclick="showTab('inventory')"><span class="module-icon">▦</span><span class="module-copy"><b>إدارة الأصول</b><small>سجل موحد للأجهزة والمواقع</small></span><span class="module-arrow">‹</span></button>
 <button class="module-card" onclick="showTab('discovery')"><span class="module-icon">⌕</span><span class="module-copy"><b>اكتشاف الشبكة</b><small>فحص محلي للأجهزة المصرح بها</small></span><span class="module-arrow">‹</span></button>
@@ -821,8 +821,9 @@ document.getElementById('startDiscovery').addEventListener('click',async()=>{
  if(!cidr){log.textContent='أدخل نطاق الشبكة بصيغة CIDR أو اتصل بشبكة Wi‑Fi.';return}
  field.value=cidr;btn.disabled=true;box.innerHTML='';log.textContent='جارٍ تجهيز مهمة الفحص المجزأ للنطاق '+cidr+'...';
  if(window.NetsoraNative&&typeof window.NetsoraNative.startDiscovery==='function'){
-  log.textContent='فحص Android المحلي الحالي يعمل ضمن حدود محرك الهاتف. الفحص المجزأ واسع النطاق يحتاج Agent موزعاً داخل الشبكة؛ لن نعرضه كأنه متاح على الهاتف قبل اكتمال الربط الآمن.';
-  btn.disabled=false;return;
+  log.textContent='بدأ فحص الشبكة من الهاتف. سيعرض NETSORA الأجهزة التي يستطيع Android الوصول إليها، وقد تختلف النتائج حسب صلاحيات الشبكة والجهاز.';
+  try{window.NetsoraNative.startDiscovery(cidr)}catch(e){btn.disabled=false;log.textContent='تعذر بدء الفحص: '+(e.message||e)}
+  return;
  }
  try{
   const started=await agentRequest('/discover/start',{method:'POST',timeoutMs:15000,body:JSON.stringify({cidrs:[cidr]})});
