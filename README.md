@@ -89,3 +89,9 @@ Check release metadata:
 - python scripts/check_release_metadata.py
 
 Dashboard JavaScript and the service worker are syntax-checked in CI. Hardware integration still needs a controlled field test against the actual RouterOS, UniFi, SNMP, NVR and attendance devices. See `docs/ANDROID_FIELD_TEST_2.5.10.md` before relying on inventory completeness.
+
+## Universal connector architecture
+
+- `docs/UNIVERSAL_CONNECTOR_ARCHITECTURE.md` defines vendor-neutral discovery, capability states, adapter contracts, and release gates.
+- `docs/CONNECTOR_VALIDATION_MATRIX.md` tracks implemented methods and the real-device tests required before claiming model compatibility.
+- Protocol support is not blanket model support: capabilities are reported per device, firmware, permission and tested operation.
