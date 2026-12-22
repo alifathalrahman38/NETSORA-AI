@@ -11,7 +11,9 @@ This Python service is the trusted-LAN bridge used by the NETSORA AI dashboard. 
 - Reports IP, hostname, MAC when available, open ports, tentative device type/vendor, confidence, and evidence. Fingerprint/attendance and NVR classifications are clues, not guaranteed identification.
 - Normalizes device MAC identities conservatively: accepts individual unicast addresses, skips multicast/group, all-zero, broadcast, and malformed values, and continues to later adapter aliases when an earlier MAC field is invalid.
 - RouterOS bridge-host enrichment applies the same unicast-MAC checks before creating or enriching an inventory record; invalid bridge entries are ignored rather than displayed as devices.
-- Provides bounded ICMP monitoring for 1–100 previously registered private IPv4 addresses through `POST /monitor`.
+- Provides bounded ICMP monitoring for 1–100 previously registered private IPv4 addresses through `POST /monitor`, plus detailed single-target Ping statistics through `POST /ping` (1–10 probes, private IPv4 only).
+- Provides an on-demand Cloudflare-based speed test through `POST /speedtest` (fixed provider endpoint, bounded 5 MiB download and 1 MiB upload, timeouts; measures from the computer running the Agent).
+- Provides attendance/biometric device candidate detection through `POST /attendance/detect` for up to 100 private IPv4 targets. It uses hostnames and service evidence such as TCP/4370; it never invents an exact model and reports the vendor/model as unconfirmed without stronger device evidence.
 - Provides read-only RouterOS API-SSL inventory through `POST /routeros/inventory`, targeting private IPv4 addresses on TCP/8729. The adapter allowlists print-only commands and supports RouterOS 6.49 and 7. It combines ARP and DHCP leases with RouterOS neighbor discovery (MNDP/LLDP) and bridge forwarding-table observations to enrich device identity and switch-port/VLAN hints where the router exposes them.
 - Provides read-only UniFi OS/UDM inventory through `POST /unifi/inventory`, using verified HTTPS.
 - Provides read-only SNMPv3 authPriv inventory through `POST /snmpv3/inventory`, using the optional PySNMP 7 dependency and bounded IF-MIB interface reads. SNMP sysDescr/sysName and enterprise identities are used only as evidence; opaque OIDs are not converted into invented vendor/model values. Standard interface-table OIDs are grouped into readable port records (name, type, MTU, speed, MAC, administrative/operational state, and octet counters); an enterprise OID is never mislabeled as a hardware model.
@@ -54,6 +56,9 @@ python -m pip install -r requirements-snmpv3.txt
 - `POST /profiles/validate` — validates a school/company deployment profile (private IPv4 CIDRs, adapter IDs, departments/VLANs) in memory; it does not persist profiles or accept credentials.
 - `POST /discover` — local subnet discovery, maximum one `/21`.
 - `POST /monitor` — bounded ICMP status checks for 1–100 private IPv4 targets.
+- `POST /ping` — detailed ICMP statistics for one private IPv4 target; JSON body: `{"ip":"10.0.0.1","count":4}`.
+- `POST /speedtest` — on-demand Cloudflare download/upload/latency measurement from the Agent host; uses fixed Cloudflare endpoints and bounded transfer sizes.
+- `POST /attendance/detect` — candidate attendance/biometric device scan; JSON body: `{"ips":["10.0.0.10"]}` (1–100 private IPv4 targets). Exact vendor/model is not guaranteed.
 - `POST /routeros/inventory` — read-only RouterOS inventory; request includes `host`, `username`, `password`, and optional `port` (default 8729).
 - `POST /unifi/inventory` — read-only UniFi inventory; request includes `host`, `username`, `password`, and optional `site`.
 - `POST /snmpv3/inventory` — read-only SNMPv3 inventory;
