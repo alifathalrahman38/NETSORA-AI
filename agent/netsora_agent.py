@@ -485,16 +485,26 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(data, dict):
                 return self.send_json(400, {"error": "JSON request body must be an object."})
             if self.path == "/management/propose":
-                proposal = propose_routeros_action(
-                    str(data.get("host", "")), str(data.get("username", "")),
-                    str(data.get("password", "")), str(data.get("action", "")),
-                    data.get("params", {}))
-                return self.send_json(200, proposal)
+                try:
+                    proposal = propose_routeros_action(
+                        str(data.get("host", "")), str(data.get("username", "")),
+                        str(data.get("password", "")), str(data.get("action", "")),
+                        data.get("params", {}))
+                    return self.send_json(200, proposal)
+                except ValueError:
+                    raise
+                except Exception:
+                    return self.send_json(502, {"error": "تعذر إعداد المعاينة. تحقق من اتصال API-SSL وصلاحية قراءة هوية الراوتر والواجهات."})
             if self.path == "/management/execute":
-                result = execute_approved_action(
-                    str(data.get("proposal_id", "")), str(data.get("host", "")),
-                    str(data.get("username", "")), str(data.get("password", "")))
-                return self.send_json(200, result)
+                try:
+                    result = execute_approved_action(
+                        str(data.get("proposal_id", "")), str(data.get("host", "")),
+                        str(data.get("username", "")), str(data.get("password", "")))
+                    return self.send_json(200, result)
+                except ValueError:
+                    raise
+                except Exception:
+                    return self.send_json(502, {"error": "تعذر التنفيذ أو التحقق من النتيجة. تحقق من صلاحية الكتابة واتصال الراوتر، وافحص القيمة الحالية يدوياً قبل إعادة المحاولة؛ الموافقة الحالية استُهلكت."})
             if self.path in ("/credentials/save", "/credentials/load", "/credentials/delete"):
                 if self.path == "/credentials/save":
                     record_id = data.get("id")
