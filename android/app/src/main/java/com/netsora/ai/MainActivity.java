@@ -298,7 +298,7 @@ public class MainActivity extends Activity {
                 router.put("bridge_ports", routerRowsToJson(bridgePorts));
                 String version = resource.isEmpty() ? "" : routerMapValue(resource.get(0), "version", "");
                 router.put("routeros_family", version.startsWith("7") ? "7" : (version.startsWith("6.49") ? "6.49" : "unknown"));
-                router.put("devices", arp.length() + leases.length());
+                router.put("device_source_rows", arp.size() + leases.size());
 
                 JSONArray devices = new JSONArray();
                 Map<String, JSONObject> byIp = new HashMap<>();
