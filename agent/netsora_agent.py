@@ -13,6 +13,7 @@ from discovery_protocols import discover_multicast
 from adapter_framework import DEFAULT_REGISTRY
 from deployment_profiles import validate_profile
 from credential_vault import CredentialVault, VaultUnavailable
+from management_actions import management_catalog, propose_routeros_action, execute_approved_action
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 VERSION = "2.5.10"
@@ -454,6 +455,8 @@ class Handler(BaseHTTPRequestHandler):
                 "status": "ready", "uptime_seconds": max(0, int(time.monotonic() - AGENT_STARTED_AT))})
         if self.path == "/capabilities":
             return self.send_json(200, capabilities_payload())
+        if self.path == "/management/actions":
+            return self.send_json(200, {"actions": management_catalog(), "approval_required": True})
         if self.path == "/local-networks":
             networks = detect_local_networks()
             return self.send_json(200, {"networks": networks, "count": len(networks), "auto_scan_available": len(networks) == 1})
@@ -463,7 +466,7 @@ class Handler(BaseHTTPRequestHandler):
         origin = self.headers.get("Origin", "")
         if not validate_agent_origin(origin):
             return self.send_json(403, {"error": "A trusted NETSORA UI Origin is required."})
-        if self.path not in ("/discover", "/monitor", "/ping", "/speedtest", "/attendance/detect", "/routeros/inventory", "/unifi/inventory", "/snmpv3/inventory", "/snmpv2c/inventory", "/inventory/merge", "/profiles/validate", "/credentials/save", "/credentials/load", "/credentials/delete"):
+        if self.path not in ("/discover", "/monitor", "/ping", "/speedtest", "/attendance/detect", "/routeros/inventory", "/unifi/inventory", "/snmpv3/inventory", "/snmpv2c/inventory", "/inventory/merge", "/profiles/validate", "/credentials/save", "/credentials/load", "/credentials/delete", "/management/propose", "/management/execute"):
             return self.send_json(404, {"error": "Not found"})
         try:
             raw_size = self.headers.get("Content-Length")
@@ -481,6 +484,17 @@ class Handler(BaseHTTPRequestHandler):
             data = json.loads(raw_body or b"{}")
             if not isinstance(data, dict):
                 return self.send_json(400, {"error": "JSON request body must be an object."})
+            if self.path == "/management/propose":
+                proposal = propose_routeros_action(
+                    str(data.get("host", "")), str(data.get("username", "")),
+                    str(data.get("password", "")), str(data.get("action", "")),
+                    data.get("params", {}))
+                return self.send_json(200, proposal)
+            if self.path == "/management/execute":
+                result = execute_approved_action(
+                    str(data.get("proposal_id", "")), str(data.get("host", "")),
+                    str(data.get("username", "")), str(data.get("password", "")))
+                return self.send_json(200, result)
             if self.path in ("/credentials/save", "/credentials/load", "/credentials/delete"):
                 if self.path == "/credentials/save":
                     record_id = data.get("id")
