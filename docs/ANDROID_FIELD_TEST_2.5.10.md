@@ -74,3 +74,14 @@ This checklist is a required field-validation procedure. It has not been marked 
 - Port fingerprints can suggest device classes but cannot reliably identify exact vendor/model/firmware.
 - For authoritative inventory across VLANs and managed devices, use a read-only router/controller/SNMP integration or an authorized local Agent on a machine with access to those networks.
 - Do not expose the local Agent to the public internet. Remote monitoring requires a separately reviewed, authenticated secure design.
+
+
+## Large-scope Agent discovery (separate from Android-native scan)
+
+- Android-native discovery is bounded to one private IPv4 subnet with at most 2,046 usable hosts.
+- The local Python Agent can accept multiple explicitly supplied private IPv4 CIDRs up to a combined maximum of 1,000,000 usable addresses per job. It splits wider ranges into /21 work units and processes them sequentially.
+- The Agent job stores at most 50,000 device rows in memory. A result-cap warning means the inventory is incomplete and must be supplemented with router/controller/SNMP data; it is not a complete census.
+- Agent discovery is available only on the machine/network where the Agent is running and bound to loopback. This does not create phone-to-PC remote connectivity. A separate authenticated pairing/tunnel is required before a phone can control an Agent on another device.
+- The dashboard exposes an Agent-only stop control. Cancellation is cooperative: the current /21 unit may finish before the worker reports the cancelled state.
+- Validate progress, cancellation, pagination (offset/limit), storage truncation, worker exceptions, and restart behavior before using large ranges in production.
+- Never expose the Agent listener on a LAN/public interface as a shortcut. Do not scan public, loopback, link-local, multicast, reserved, or unowned ranges.
