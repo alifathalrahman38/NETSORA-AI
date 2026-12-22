@@ -108,3 +108,7 @@ A Google Play AAB is a separate release workflow. The signed APK is for direct i
 ## Field validation still required
 
 Before relying on NETSORA in a production network, test the exact router, controller, switch, camera/NVR, server and attendance models with the intended firmware, permissions and TLS certificates. In particular, test RouterOS API-SSL trust, inventory accuracy, preview, approved write, result verification and rollback. Do not infer compatibility for a whole vendor from one model.
+
+## Global product architecture
+
+The vendor-neutral product principles, distributed-agent model, evidence-based device identity, AI safety contract, security baseline and staged global-readiness roadmap are documented in [Global Product Architecture](docs/PRODUCT_ARCHITECTURE_GLOBAL.md). This roadmap distinguishes current capabilities from future work and requires real-device validation before a feature is described as production-ready.
