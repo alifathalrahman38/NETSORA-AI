@@ -132,6 +132,26 @@ public class MainActivity extends Activity {
             return out.toString();
         }
 
+        @JavascriptInterface public void speedTestAsync() {
+            new Thread(() -> {
+                String result = speedTest();
+                mainHandler.post(() -> {
+                    if (webView != null) webView.evaluateJavascript(
+                        "if(window.onNativeSpeedTestResult)window.onNativeSpeedTestResult(" + JSONObject.quote(result) + ")", null);
+                });
+            }, "netsora-speed-test").start();
+        }
+
+        @JavascriptInterface public void pingAsync(String ip, int count) {
+            new Thread(() -> {
+                String result = pingStats(ip, count);
+                mainHandler.post(() -> {
+                    if (webView != null) webView.evaluateJavascript(
+                        "if(window.onNativePingResult)window.onNativePingResult(" + JSONObject.quote(result) + ")", null);
+                });
+            }, "netsora-ping").start();
+        }
+
         @JavascriptInterface public String speedTest() {
             JSONObject out = new JSONObject();
             try {
