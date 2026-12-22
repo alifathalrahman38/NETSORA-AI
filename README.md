@@ -30,7 +30,7 @@ A protocol or vendor profile is not a promise that every model or firmware expos
 
 - The Diagnostics tab now includes **NETSORA AI · التشخيص الذكي** and calls the local Agent `POST /ai/diagnose` endpoint.
 - It analyzes up to 2,000 inventory records plus metric fields that are actually present in the local inventory. Missing measurements remain unknown; the UI does not fabricate latency, packet loss, CPU or throughput values.
-- Findings include observed evidence, possible causes, safe verification steps and caveats. The current engine is explainable local rules, not a connected generative LLM; it works without a paid AI API.
+- Findings include observed evidence, possible causes, safe verification steps and caveats. Device-level Ping latency and interface down-state are analyzed when supplied by inventory. The current engine is explainable local rules, not a connected generative LLM; it works without a paid AI API.
 - The panel requires the local Agent to be running and reachable from the dashboard. It is advisory/read-only and reports zero actions executed. A future cloud LLM can be added behind an authenticated server, never by embedding a secret in the APK or GitHub Pages.
 
 
