@@ -182,6 +182,9 @@ def execute_approved_action(proposal_id: str, host: str, username: str,
     action, params, before = proposal["action"], proposal["params"], proposal["before"]
     client = RouterOSClient(host, username, password, timeout=5.0)
     try:
+        current = _read_before(client, action, params)
+        if current != before:
+            raise ValueError("The device changed after preview. Create a fresh proposal before applying.")
         _apply(client, action, params, before)
         after = _read_after(client, action, before)
         expected_key = "name" if action == "routeros.identity.rename" else "comment"
@@ -195,7 +198,6 @@ def execute_approved_action(proposal_id: str, host: str, username: str,
                 restored = rollback.get(expected_key) == before.get(expected_key, "")
             except Exception:
                 restored = False
-            _audit(client.host, action, "verification_failed", False)
             raise RuntimeError("The router did not confirm the requested change; rollback " +
                                ("was verified." if restored else "could not be verified."))
         _audit(client.host, action, "success", True)
