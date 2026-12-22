@@ -96,3 +96,78 @@ def diagnose(snapshot: dict) -> dict:
         "requires_human_approval_for_changes": True,
         "actions_executed": 0
     }
+
+def detect_anomalies(history: list[dict], min_samples: int = 5) -> dict:
+    """Detect robust deviations from recent history; advisory, not predictive certainty."""
+    if not isinstance(history, list) or len(history) > 5000:
+        raise ValueError("history must be a list containing at most 5000 samples.")
+    if not isinstance(min_samples, int) or min_samples < 5 or min_samples > 100:
+        raise ValueError("min_samples must be an integer between 5 and 100.")
+    fields = ("latency_ms", "packet_loss_percent", "cpu_percent",
+              "memory_used_percent", "download_mbps", "upload_mbps")
+    observations = {field: [] for field in fields}
+    for sample in history:
+        if not isinstance(sample, dict):
+            continue
+        metrics = sample.get("metrics", sample)
+        if not isinstance(metrics, dict):
+            continue
+        for field in fields:
+            value = _number(metrics.get(field))
+            if value is not None and value >= 0:
+                observations[field].append(value)
+    anomalies = []
+    for field, values in observations.items():
+        if len(values) < min_samples:
+            continue
+        baseline = values[:-1]
+        current = values[-1]
+        ordered = sorted(baseline)
+        middle = len(ordered) // 2
+        median = (ordered[middle] if len(ordered) % 2
+                  else (ordered[middle - 1] + ordered[middle]) / 2)
+        deviations = sorted(abs(value - median) for value in baseline)
+        middle_dev = len(deviations) // 2
+        mad = (deviations[middle_dev] if len(deviations) % 2
+               else (deviations[middle_dev - 1] + deviations[middle_dev]) / 2)
+        # Robust z-score; if the baseline is flat, require a meaningful
+        # absolute movement instead of dividing by zero.
+        delta = current - median
+        robust_score = abs(0.6745 * delta / mad) if mad > 0 else None
+        direction = "increase" if delta > 0 else "decrease"
+        if robust_score is not None:
+            flagged = robust_score >= 3.5
+        else:
+            threshold = max(abs(median) * 0.25, 1.0 if field in
+                            ("latency_ms", "cpu_percent", "memory_used_percent",
+                             "packet_loss_percent") else 5.0)
+            flagged = abs(delta) >= threshold
+        # For quality metrics, a sharp drop is also adverse.
+        adverse = (field in ("download_mbps", "upload_mbps") and direction == "decrease")
+        adverse = adverse or (field in ("latency_ms", "packet_loss_percent",
+                                        "cpu_percent", "memory_used_percent")
+                              and direction == "increase")
+        if flagged and adverse:
+            anomalies.append({
+                "metric": field, "current": current, "baseline_median": median,
+                "direction": direction,
+                "robust_score": round(robust_score, 2) if robust_score is not None else None,
+                "severity": "warning",
+                "confidence": 0.75 if robust_score is not None else 0.6,
+                "explanation": "القراءة الحالية ابتعدت عن خط الأساس التاريخي؛ يلزم التحقق من تكرارها ومصدر القياس."
+            })
+    return {
+        "engine": "NETSORA Historical Anomaly Detection",
+        "method": "median_mad_robust_deviation",
+        "samples_received": len(history),
+        "minimum_samples": min_samples,
+        "anomalies": anomalies,
+        "status": "anomaly_detected" if anomalies else "no_confirmed_anomaly",
+        "advisory_only": True,
+        "actions_executed": 0,
+        "limitations": [
+            "يلزم أن تكون نقاط القياس من المصدر نفسه وبالوحدة والفاصل الزمني نفسيهما.",
+            "هذا كشف انحراف عن خط أساس وليس تنبؤاً مؤكداً بعطل مستقبلي.",
+            "لا تُعتبر البيانات المفقودة صفراً."
+        ]
+    }
