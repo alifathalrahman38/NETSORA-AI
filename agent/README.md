@@ -54,7 +54,10 @@ python -m pip install -r requirements-snmpv3.txt
 - `GET /health` — local Agent health and version.
 - `GET /capabilities` — reports implemented adapters and explicitly reports remote access as unavailable.
 - `POST /profiles/validate` — validates a school/company deployment profile (private IPv4 CIDRs, adapter IDs, departments/VLANs) in memory; it does not persist profiles or accept credentials.
-- `POST /discover` — local subnet discovery, maximum one `/21`.
+- `POST /discover` — synchronous local subnet discovery, maximum one `/21`.
+- `POST /discover/start` — starts a bounded background job over 1–256 non-overlapping private IPv4 CIDRs, up to 1,000,000 addresses total. The Agent splits ranges into `/21` scan units and returns a job ID immediately.
+- `GET /discover/jobs/{job_id}` — reads progress and final results for a discovery job.
+- `POST /discover/cancel` — requests cancellation of a running discovery job.
 - `POST /monitor` — bounded ICMP status checks for 1–100 private IPv4 targets.
 - `POST /ping` — detailed ICMP statistics for one private IPv4 target; JSON body: `{"ip":"10.0.0.1","count":4}`.
 - `POST /speedtest` — on-demand Cloudflare download/upload/latency measurement from the Agent host; uses fixed Cloudflare endpoints and bounded transfer sizes.
