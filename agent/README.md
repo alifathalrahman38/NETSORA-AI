@@ -40,6 +40,7 @@ Discovery / diagnostics:
 - `GET /discover/jobs/{job_id}` — progress/result page.
 - `POST /discover/cancel`
 - `POST /monitor`, `POST /ping`, `POST /speedtest`, `POST /attendance/detect`.
+- `POST /ai/diagnose` — evidence-grounded local diagnostic findings from supplied device/metric observations; advisory only, no network writes.
 
 Inventory:
 - `POST /routeros/inventory` — RouterOS API-SSL read inventory.
